@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- 端末の言語がruのときのアプリ名（ホーム画面に出る名前）。それ以外の文字列は values/strings.xml のものを使う -->
+<resources>
+    <string name="app_name">Хоумран-челлендж</string>
+    <string name="title_activity_main">Хоумран-челлендж</string>
+</resources>

@@ -21,6 +21,12 @@
   #hud .box { background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 6px 10px; line-height: 1.25; }
   #hud .big { font-size: 22px; color: #ffd84a; }
   #hud .lbl { font-size: 11px; color: #b9c6e8; font-weight: 600; display: block; }
+  /* 言語によって文言が長いので、HUD は折り返さず、ラベルは小さめにする。アラビア語でも数字の並びは左から右のまま */
+  #hud { direction: ltr; }
+  #hud .box { white-space: nowrap; }
+  @media (max-width: 360px) { #hud { padding-left: 8px; padding-right: 8px; gap: 5px; } #hud .box { padding: 6px 7px; } }
+  :root:not(:lang(ja)):not(:lang(ko)):not(:lang(zh-TW)) #hud .lbl { font-size: 9.5px; letter-spacing: -.01em; }
+  #eAvg, #eLong, #latV, #hAvg, #hHit, .calib .row { direction: ltr; unicode-bidi: isolate; }
   #board { text-align: center; min-width: 120px; }
   #board .spd { font-size: 22px; color: #7fe3ff; font-variant-numeric: tabular-nums; }
   .hidden { display: none !important; }
@@ -67,8 +73,7 @@
   #pause .panel { margin-top: 30vh; }
   .storeBtn { text-decoration: none; font-size: 15px; padding: 10px; }
   .langRow { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
-  .langRow .sbtn { font-size: 13px; padding: 5px 12px; opacity: .55; }
-  .langRow .sbtn.on { opacity: 1; }
+  .langRow select { font: inherit; font-size: 14px; font-weight: 700; padding: 5px 8px; border-radius: 10px; border: 0; background: #dfe7f7; color: #1b2440; }
   .rank { font-size: clamp(16px, 5.6vw, 26px); font-weight: 900; color: #ff9d3c; margin: 6px 0; line-height: 1.3; }
 </style>
 </head>
@@ -83,7 +88,7 @@
 
 <div id="title" class="overlay">
   <div class="panel">
-    <div class="langRow"><button class="sbtn" data-lang="ja">日本語</button><button class="sbtn" data-lang="en">English</button></div>
+    <div class="langRow"><label>🌐 <select id="langSel" aria-label="Language"></select></label></div>
     <h1 data-i18n="title.name">ホームラン競争</h1>
     <div class="sub" data-i18n="title.sub">― 体感160km/h ―</div>
     <p data-i18n-html="title.lead">ピッチャーが <b>100球</b> 投げてきます。ボールがホームベースを通過する<b>位置</b>を、<b>ちょうど良いタイミング</b>でタップして打ち返せ！</p>
@@ -148,6 +153,21 @@
   </div>
 </div>
 
+<script src="lang/ja.js"></script>
+<script src="lang/en.js"></script>
+<script src="lang/es.js"></script>
+<script src="lang/pt.js"></script>
+<script src="lang/de.js"></script>
+<script src="lang/fr.js"></script>
+<script src="lang/it.js"></script>
+<script src="lang/ko.js"></script>
+<script src="lang/zh-TW.js"></script>
+<script src="lang/id.js"></script>
+<script src="lang/ru.js"></script>
+<script src="lang/vi.js"></script>
+<script src="lang/tr.js"></script>
+<script src="lang/th.js"></script>
+<script src="lang/ar.js"></script>
 <script src="js/build-info.js"></script>
 <script src="js/ads-config.js"></script>
 <script src="js/ads.js"></script>
@@ -194,126 +214,35 @@ const DEG = Math.PI / 180;
 // ============================================================
 //  多言語対応（日本語・英語）。端末の言語が日本語以外なら英語で始める
 // ============================================================
-const I18N = {
-  ja: {
-    'doc.title': 'ホームラン競争 体感160km/h',
-    'title.name': 'ホームラン競争', 'title.sub': '― 体感160km/h ―',
-    'title.lead': 'ピッチャーが <b>100球</b> 投げてきます。ボールがホームベースを通過する<b>位置</b>を、<b>ちょうど良いタイミング</b>でタップして打ち返せ！',
-    'title.rule1': '球種：ストレート／スライダー／カーブ／シュート／フォーク／スローボール',
-    'title.rule2': '全球かならずストライクゾーンを通過します',
-    'title.rule3': 'タップが早い→引っ張り、遅い→流し打ち。ボールの少し下を叩くと打球が上がります',
-    'lv.legend': '体感160km/h', 'lv.pro': 'プロ', 'lv.rookie': 'ルーキー',
-    'lv.legend.btn': '体感160km/h<small>実速。最速163km/h・判定シビア（推奨）</small>',
-    'lv.pro.btn': 'プロ<small>少し遅め・判定やや甘め</small>',
-    'lv.rookie.btn': 'ルーキー<small>練習用。かなり遅め</small>',
-    'calib.title': 'タイミング補正', 'calib.auto': '自動調整',
-    'calib.note': 'スマホの表示・タッチの遅れを打撃判定から差し引きます。「遅い」ばかり出るなら＋側へ',
-    'vib.btn': '📳 振動テスト', 'vib.note': 'スマホが振動するか確認できます',
-    /* web-only */ 'vib.unsupported': 'このブラウザは振動APIに非対応（iPhoneは iOS 18 以降のみ軽い触覚で代用）', /* /web-only */
-    'vib.native': '振動させました（iPhone の「設定」→「サウンドと触覚」→「システムの触覚」がオフだと震えません）',
-    /* web-only */
-    'vib.ok': '振動命令は成功。震えない場合は端末の「バイブレーションと触覚フィードバック」設定を確認してください',
-    'vib.framed': 'ブラウザにブロックされました（アプリ内のプレビュー表示では振動できません。Chrome で直接開いてください）',
-    'vib.blocked': 'ブラウザにブロックされました（Chrome で直接開いているか確認してください）',
-    /* /web-only */
-    'legal.privacy': 'プライバシーポリシー', 'legal.privacyUrl': 'https://techgym.jp/privacy-policy/', 'legal.ads': '広告の設定',
-    'hud.pitch': '投球', 'hud.hr': 'ホームラン', 'hud.hits': '安打', 'hud.avg': '打率', 'hud.pitching': '投球中',
-    'pitch.fastball': 'ストレート', 'pitch.slider': 'スライダー', 'pitch.curve': 'カーブ',
-    'pitch.shuuto': 'シュート', 'pitch.fork': 'フォーク', 'pitch.slow': 'スローボール',
-    'judge.just': 'ジャスト！', 'judge.early': '早い {ms}ms', 'judge.late': '遅い {ms}ms',
-    'miss.title': '空振り', 'miss.notYet': 'まだ投げてない！', 'miss.tooEarly': '早すぎ', 'miss.tooLate': '振り遅れ',
-    'miss.over': 'ボールの上を空振り', 'miss.under': 'ボールの下を空振り', 'miss.outside': 'コースが外側にズレた', 'miss.inside': 'コースが内側にズレた',
-    'look.title': '見逃しストライク', 'look.sub': '全球ストライクだ！',
-    'res.foul': 'ファウル', 'res.wall': 'フェンス直撃！', 'res.double': 'ツーベース', 'res.hit': 'ヒット',
-    'res.hardGrounder': '強烈なゴロが内野を抜けた', 'res.grounder': 'ゴロ', 'res.out': 'アウト', 'res.popup': 'ポップフライ',
-    'res.liner': 'ライナー', 'res.bloop': 'ポテンヒット', 'res.close': '惜しい！', 'res.warningTrack': 'フェンス手前で外野フライ', 'res.flyout': '外野フライ',
-    'hr.distance': '飛距離 {m}m', 'hr.count': '第{n}号',
-    'hint.tap': 'ボールの来る位置をタップ！', 'hint.next': 'タップで次の球へ',
-    'end.title': '試合終了', 'end.avg': '打率', 'end.avgDetail': '（{h}安打 / {ab}打数）', 'end.hr': 'ホームラン',
-    'end.hits': '安打（本塁打含む）', 'end.long': '最長飛距離', 'end.just': 'ジャストミート',
-    'end.again': 'もう一度', 'end.toTitle': '難易度を選ぶ', 'end.rank': '{level}：{rank}', 'end.extended': '（延長戦込み）',
-    'rank.legend': '伝説のスラッガー', 'rank.king': 'ホームラン王', 'rank.cleanup': '4番バッター',
-    'rank.highschool': '高校球児', 'rank.sandlot': '草野球の星', 'rank.practice': '修行が必要…',
-    'extra.btn': '🎬 広告を見て延長戦', 'extra.note': 'あと{n}球打てます（1試合1回）', 'extra.loading': '広告を読み込み中…',
-    'extra.skipped': '最後まで見ると延長戦になります', 'extra.fail': '広告を読み込めませんでした。少し待ってもう一度お試しください',
-    'extra.start': '延長戦！', 'extra.startSub': 'あと{n}球',
-    'share.btn': '📤 結果をシェア', 'share.x': '𝕏 ポスト', 'share.copy': 'コピー',
-    'share.noteNative': 'X・LINE などのアプリを選んでシェア', 'share.noteImage': '成績画像つきでシェアできます', 'share.noteLinks': 'X・LINE・コピーからシェアしてください',
-    'share.copied': '結果をコピーしました！SNSに貼り付けてください', 'share.copyFail': 'コピーできませんでした。X・LINEボタンを使ってください',
-    'share.title': 'ホームラン競争', 'share.dialog': '結果をシェア',
-    'share.text': '⚾ホームラン競争【{level}】で{hr}本塁打！{ext}\n打率{avg}（{hits}安打/{ab}打数）・最長{long}m\n称号：{rank}\n#ホームラン競争 #体感160km',
-    'card.head': 'ホームラン競争【{level}】', 'card.hr': '{hr}本塁打', 'card.rank': '称号：{rank}{ext}',
-    'card.avg': '打率 {avg}（{hits}安打 / {ab}打数）', 'card.long': '最長飛距離 {long}m', 'card.tags': '#ホームラン競争  #体感160km',
-    'pause.title': '一時停止中', 'pause.resume': '▶ 再開', 'sep': '　',
-    /* web-only */ 'store.play': '▶ Android アプリ版（Google Play）', 'store.playNote': 'アプリ版は振動・全画面でより快適に遊べます', /* /web-only */
-  },
-  en: {
-    'doc.title': 'Homerun Challenge 160km/h',
-    'title.name': 'HOMERUN CHALLENGE', 'title.sub': '― 160km/h ―',
-    'title.lead': 'The pitcher throws <b>100 pitches</b>. Tap the <b>spot</b> where the ball crosses home plate at <b>just the right moment</b> to hit it!',
-    'title.rule1': 'Pitches: fastball / slider / curveball / shuuto / forkball / slow ball',
-    'title.rule2': 'Every pitch crosses the strike zone',
-    'title.rule3': 'Tap early to pull, late to go the other way. Hit just under the ball to lift it',
-    'lv.legend': '160km/h', 'lv.pro': 'Pro', 'lv.rookie': 'Rookie',
-    'lv.legend.btn': '160km/h<small>Real speed. Up to 163km/h, strict timing (recommended)</small>',
-    'lv.pro.btn': 'Pro<small>A bit slower, a bit more forgiving</small>',
-    'lv.rookie.btn': 'Rookie<small>Practice. Much slower</small>',
-    'calib.title': 'Timing calibration', 'calib.auto': 'Auto',
-    'calib.note': 'Subtracts your phone\'s display and touch delay from your swing timing. If you keep seeing "LATE", go +',
-    'vib.btn': '📳 Vibration test', 'vib.note': 'Check whether your phone vibrates',
-    /* web-only */ 'vib.unsupported': 'This browser doesn\'t support vibration (on iPhone, iOS 18+ uses a light haptic instead)', /* /web-only */
-    'vib.native': 'Vibration sent (it won\'t work if "System Haptics" is off in Settings → Sounds & Haptics)',
-    /* web-only */
-    'vib.ok': 'Vibration sent. If nothing happens, check your phone\'s "Vibration & haptics" settings',
-    'vib.framed': 'Blocked by the browser (vibration doesn\'t work in in-app previews; open it directly in Chrome)',
-    'vib.blocked': 'Blocked by the browser (make sure you opened it directly in Chrome)',
-    /* /web-only */
-    'legal.privacy': 'Privacy Policy', 'legal.privacyUrl': 'https://techgym.jp/privacy-policy-en/', 'legal.ads': 'Ad settings',
-    'hud.pitch': 'PITCH', 'hud.hr': 'HOME RUNS', 'hud.hits': 'HITS', 'hud.avg': 'AVG', 'hud.pitching': 'PITCHING',
-    'pitch.fastball': 'Fastball', 'pitch.slider': 'Slider', 'pitch.curve': 'Curveball',
-    'pitch.shuuto': 'Shuuto', 'pitch.fork': 'Forkball', 'pitch.slow': 'Slow ball',
-    'judge.just': 'PERFECT!', 'judge.early': 'EARLY {ms}ms', 'judge.late': 'LATE {ms}ms',
-    'miss.title': 'SWING AND A MISS', 'miss.notYet': 'He hasn\'t thrown it yet!', 'miss.tooEarly': 'Way too early', 'miss.tooLate': 'Way too late',
-    'miss.over': 'Swung over it', 'miss.under': 'Swung under it', 'miss.outside': 'Missed outside', 'miss.inside': 'Missed inside',
-    'look.title': 'CALLED STRIKE', 'look.sub': 'Every pitch is a strike!',
-    'res.foul': 'FOUL BALL', 'res.wall': 'OFF THE WALL!', 'res.double': 'Double', 'res.hit': 'BASE HIT',
-    'res.hardGrounder': 'A hard grounder through the infield', 'res.grounder': 'GROUNDER', 'res.out': 'Out', 'res.popup': 'POP FLY',
-    'res.liner': 'LINE DRIVE', 'res.bloop': 'BLOOP HIT', 'res.close': 'SO CLOSE!', 'res.warningTrack': 'Caught on the warning track', 'res.flyout': 'FLY OUT',
-    'hr.distance': 'DISTANCE {m}m', 'hr.count': 'HR #{n}',
-    'hint.tap': 'Tap where the ball will cross!', 'hint.next': 'Tap for the next pitch',
-    'end.title': 'GAME SET', 'end.avg': 'AVG', 'end.avgDetail': ' ({h} H / {ab} AB)', 'end.hr': 'Home runs',
-    'end.hits': 'Hits (incl. HR)', 'end.long': 'Longest drive', 'end.just': 'Perfect contact',
-    'end.again': 'Play again', 'end.toTitle': 'Choose level', 'end.rank': '{level}: {rank}', 'end.extended': ' (incl. extra innings)',
-    'rank.legend': 'Legendary Slugger', 'rank.king': 'Home Run King', 'rank.cleanup': 'Cleanup Hitter',
-    'rank.highschool': 'High School Star', 'rank.sandlot': 'Sandlot Star', 'rank.practice': 'Keep Practicing…',
-    'extra.btn': '🎬 Watch an ad for extra innings', 'extra.note': '{n} more pitches (once per game)', 'extra.loading': 'Loading ad…',
-    'extra.skipped': 'Watch to the end to play extra innings', 'extra.fail': 'Couldn\'t load an ad. Please wait a moment and try again',
-    'extra.start': 'EXTRA INNINGS!', 'extra.startSub': '{n} more pitches',
-    'share.btn': '📤 Share result', 'share.x': '𝕏 Post', 'share.copy': 'Copy',
-    'share.noteNative': 'Pick X, LINE or any app to share', 'share.noteImage': 'Share with your score card image', 'share.noteLinks': 'Share via X, LINE or copy',
-    'share.copied': 'Copied! Paste it into your favorite app', 'share.copyFail': 'Couldn\'t copy. Please use the X or LINE button',
-    'share.title': 'Homerun Challenge', 'share.dialog': 'Share result',
-    'share.text': '⚾ I hit {hr} home runs in Homerun Challenge [{level}]!{ext}\nAVG {avg} ({hits} H / {ab} AB), longest {long}m\nTitle: {rank}\n#HomerunChallenge #160kmh',
-    'card.head': 'Homerun Challenge [{level}]', 'card.hr': '{hr} HOME RUNS', 'card.rank': 'Title: {rank}{ext}',
-    'card.avg': 'AVG {avg} ({hits} H / {ab} AB)', 'card.long': 'Longest drive {long}m', 'card.tags': '#HomerunChallenge  #160kmh',
-    'pause.title': 'PAUSED', 'pause.resume': '▶ Resume', 'sep': '  ',
-    /* web-only */ 'store.play': '▶ Get the Android app (Google Play)', 'store.playNote': 'Full screen with vibration for the best experience', /* /web-only */
-  },
-};
-let lang = 'ja';
+const LANGS = ["ja", "en", "es", "pt", "de", "fr", "it", "ko", "zh-TW", "id", "ru", "vi", "tr", "th", "ar"];
+const LANG_NAMES = {"ja": "日本語", "en": "English", "es": "Español", "pt": "Português", "de": "Deutsch", "fr": "Français", "it": "Italiano", "ko": "한국어", "zh-TW": "繁體中文", "id": "Bahasa Indonesia", "ru": "Русский", "vi": "Tiếng Việt", "tr": "Türkçe", "th": "ไทย", "ar": "العربية"};
+// 文言は lang/<言語>.js にある（読み込んだものが window.I18N_LANGS に入る）
+const I18N = window.I18N_LANGS || {};
+// 端末の言語から対応言語を選ぶ（中国語は繁体字、インドネシア語の旧コード in も id として扱う）
+function detectLang() {
+  for (const l of (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''])) {
+    const low = String(l).toLowerCase();
+    if (low.startsWith('zh')) return 'zh-TW';
+    const base = low.split('-')[0] === 'in' ? 'id' : low.split('-')[0];
+    if (I18N[base]) return base;
+  }
+  return 'en';
+}
+let lang = '';
 try { lang = localStorage.getItem('homerun.lang') || ''; } catch (e) {}
-if (!I18N[lang]) lang = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+if (!I18N[lang]) lang = detectLang();
 function t(key, vars) {
-  let str = (I18N[lang] && I18N[lang][key]) ?? I18N.ja[key] ?? key;
+  let str = (I18N[lang] && I18N[lang][key]) ?? (I18N.en && I18N.en[key]) ?? (I18N.ja && I18N.ja[key]) ?? key;
   if (vars) str = str.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? ''));
   return str;
 }
 function applyLang() {
   document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  const sel = document.getElementById('langSel'); if (sel) sel.value = lang;
   document.title = t('doc.title');
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
-  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
   const pl = document.getElementById('privacyLink'); if (pl) pl.href = t('legal.privacyUrl');
 }
 function setLang(l) {
@@ -1105,7 +1034,7 @@ function makeShareImage() {
   g.fillStyle = '#0d4a35'; g.fillRect(0, 560, 1200, 70);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const font = (w, sz) => `${w} ${sz}px "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif`;
-  g.fillStyle = '#9fd8ff'; g.font = font(800, 34); g.fillText(t('card.head', { level: r.level }), 600, 70);
+  g.fillStyle = '#9fd8ff'; g.font = font(800, 34); g.fillText(t('card.head', { level: r.level }), 600, 70, 1120);
   const gold = g.createLinearGradient(0, 120, 0, 280);
   gold.addColorStop(0, '#fff6c4'); gold.addColorStop(0.5, '#ffd000'); gold.addColorStop(1, '#ff8a00');
   g.fillStyle = gold; g.font = font(900, 150); const hrText = t('card.hr', { hr: r.hr });
@@ -1113,9 +1042,9 @@ function makeShareImage() {
   g.fillText(hrText, 600, 200, 1100);
   g.fillStyle = '#ff9d3c'; g.font = font(900, 52); g.fillText(t('card.rank', { rank: r.rank, ext: r.extended ? t('end.extended') : '' }), 600, 330, 1120);
   g.fillStyle = '#ffffff'; g.font = font(800, 44);
-  g.fillText(t('card.avg', { avg: r.avg, hits: r.hits, ab: r.ab }), 600, 420);
-  g.fillText(t('card.long', { long: r.longest }), 600, 490);
-  g.fillStyle = '#d9e2f5'; g.font = font(700, 28); g.fillText(t('card.tags'), 600, 595);
+  g.fillText(t('card.avg', { avg: r.avg, hits: r.hits, ab: r.ab }), 600, 420, 1120);
+  g.fillText(t('card.long', { long: r.longest }), 600, 490, 1120);
+  g.fillStyle = '#d9e2f5'; g.font = font(700, 28); g.fillText(t('card.tags'), 600, 595, 1120);
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
 /* /web-only */
@@ -1675,7 +1604,11 @@ function drawCenterText(text, y, size, color, alpha = 1, scale = 1) {
   ctx.globalAlpha = alpha;
   ctx.translate(CX, y); ctx.scale(scale, scale);
   ctx.font = `900 ${size}px "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif`;
+  // 言語によっては文言が長いので、画面幅に収まらなければ文字を小さくする
+  const fitW = W * 0.92, tw = ctx.measureText(text).width * 1.08;
+  if (tw > fitW) { size *= fitW / tw; ctx.font = `900 ${size}px "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif`; }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.direction = /[\u0590-\u08FF]/.test(text) ? 'rtl' : 'ltr';   // アラビア文字のときだけ右から左（「HOME RUN!!」が「!!HOME RUN」にならないように）
   ctx.lineWidth = size * 0.16; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineJoin = 'round';
   ctx.strokeText(text, 0, 0);
   if (color === 'gold') {
@@ -1845,7 +1778,9 @@ function render(time) {
 // ============================================================
 //  画面遷移
 // ============================================================
-document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+{ const sel = document.getElementById('langSel');
+  for (const l of LANGS) if (I18N[l]) { const o = document.createElement('option'); o.value = l; o.textContent = LANG_NAMES[l]; sel.appendChild(o); }
+  sel.addEventListener('change', () => setLang(sel.value)); }
 applyLang();
 document.querySelectorAll('[data-level]').forEach(btn => btn.addEventListener('click', () => { initAudio(); startGame(btn.dataset.level); }));
 document.getElementById('vibTest').addEventListener('click', vibrateTest);

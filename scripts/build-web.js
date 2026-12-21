@@ -5,7 +5,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'www');
 fs.rmSync(out, { recursive: true, force: true });
-for (const item of ['index.html', 'js']) {
+for (const item of ['index.html', 'js', 'lang']) {
   const src = path.join(root, item);
   if (fs.existsSync(src)) fs.cpSync(src, path.join(out, item), { recursive: true });
 }
@@ -21,6 +21,16 @@ if (platform === 'ios') {
   if (/play\.google\.com|web-only/.test(html)) throw new Error('web-only parts remain in the iOS build');
   fs.writeFileSync(file, html);
   console.log(`removed web-only parts for iOS (${before - html.length} bytes)`);
+}
+// 言語ファイルの Web 版専用の文言も、iOS アプリには同梱しない
+if (platform === 'ios') {
+  for (const f of fs.readdirSync(path.join(out, 'lang'))) {
+    const file = path.join(out, 'lang', f);
+    let js = fs.readFileSync(file, 'utf8');
+    js = js.replace(/[ \t]*\/\* web-only \*\/[\s\S]*?\/\* \/web-only \*\/\n?/g, '');
+    if (/web-only|Google Play|Chrome/.test(js)) throw new Error(`web-only text remains in lang/${f} for the iOS build`);
+    fs.writeFileSync(file, js);
+  }
 }
 // iOS アプリの広告設定には、Android 用の広告 ID を同梱しない。App Store 用（本番）のビルドにはテスト用の ID も同梱しない
 if (platform === 'ios') {

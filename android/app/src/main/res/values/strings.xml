@@ -1,8 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
+<!-- 既定（対応していない言語の端末）は英語名。日本語などは values-<言語>/strings.xml で上書きする -->
 <resources>
-    <string name="app_name">ホームラン競争</string>
-    <string name="title_activity_main">ホームラン競争</string>
-    <string name="package_name">jp.techgym.homerun</string>
-    <string name="custom_url_scheme">jp.techgym.homerun</string>
-    <string name="admob_app_id">ca-app-pub-6411535997477460~2312048461</string>
+    <string name="app_name">Homerun Challenge</string>
+    <string name="title_activity_main">Homerun Challenge</string>
+    <string name="package_name" translatable="false">jp.techgym.homerun</string>
+    <string name="custom_url_scheme" translatable="false">jp.techgym.homerun</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-6411535997477460~2312048461</string>
 </resources>

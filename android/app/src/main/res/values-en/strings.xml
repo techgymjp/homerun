@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- 端末の言語がenのときのアプリ名（ホーム画面に出る名前）。それ以外の文字列は values/strings.xml のものを使う -->
+<resources>
+    <string name="app_name">Homerun Challenge</string>
+    <string name="title_activity_main">Homerun Challenge</string>
+</resources>
