@@ -102,7 +102,7 @@
   'share.copyFail': 'Không sao chép được. Hãy dùng nút X hoặc LINE',
   'share.title': 'Thử thách Home Run',
   'share.dialog': 'Chia sẻ kết quả',
-  'share.text': '⚾ Mình đã đánh {hr} home run trong Thử thách Home Run [{level}]!{ext}\nTỈ LỆ {avg} ({hits} H / {ab} AB), xa nhất {long}m\nDanh hiệu: {rank}\n#ThuThachHomeRun #160kmh',
+  'share.text': '⚾ Mình đã đánh {hr} home run trong Thử thách Home Run [{level}]!{ext}\nTỈ LỆ {avg} ({hits} H / {ab} AB), xa nhất {long}m\nDanh hiệu: {rank}\n#ThuThachHomeRun #160kmh #techgym',
   'card.head': 'Thử thách Home Run [{level}]',
   'card.hr': '{hr} HOME RUN',
   'card.rank': 'Danh hiệu: {rank}{ext}',

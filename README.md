@@ -2,6 +2,8 @@
 
 ブラウザで遊べるホームラン競争ゲームです。ピッチャーが100球投げてくるので、ボールがホームベースを通過する位置を、ちょうど良いタイミングでタップして打ち返します。
 
+Web 版：https://techgymjp.github.io/homerun/ （GitHub Pages。既定ブランチへの push で `.github/workflows/pages.yml` が公開する。以前の Vercel のプロジェクトは、Google Play・AdMob に登録した URL のために残している）
+
 ## 遊び方
 
 `index.html` をブラウザで開くだけです（スマホ推奨・PCはクリックで操作）。

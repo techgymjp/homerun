@@ -102,7 +102,7 @@
   'share.copyFail': 'คัดลอกไม่ได้ โปรดใช้ปุ่ม X หรือ LINE',
   'share.title': 'แข่งตีโฮมรัน',
   'share.dialog': 'แชร์ผลลัพธ์',
-  'share.text': '⚾ ฉันตีโฮมรันได้ {hr} ครั้งในเกมแข่งตีโฮมรัน [{level}]!{ext}\nค่าเฉลี่ย {avg} ({hits} ฮิต / {ab} ครั้ง) ไกลสุด {long} ม.\nฉายา: {rank}\n#แข่งตีโฮมรัน #160kmh',
+  'share.text': '⚾ ฉันตีโฮมรันได้ {hr} ครั้งในเกมแข่งตีโฮมรัน [{level}]!{ext}\nค่าเฉลี่ย {avg} ({hits} ฮิต / {ab} ครั้ง) ไกลสุด {long} ม.\nฉายา: {rank}\n#แข่งตีโฮมรัน #160kmh #techgym',
   'card.head': 'แข่งตีโฮมรัน [{level}]',
   'card.hr': 'โฮมรัน {hr} ครั้ง',
   'card.rank': 'ฉายา: {rank}{ext}',

@@ -102,7 +102,7 @@
   'share.copyFail': 'Gagal menyalin. Gunakan tombol X atau LINE',
   'share.title': 'Tantangan Home Run',
   'share.dialog': 'Bagikan hasil',
-  'share.text': '⚾ Aku memukul {hr} home run di Tantangan Home Run [{level}]!{ext}\nRATA2 {avg} ({hits} H / {ab} AB), terjauh {long}m\nGelar: {rank}\n#TantanganHomeRun #160kmh',
+  'share.text': '⚾ Aku memukul {hr} home run di Tantangan Home Run [{level}]!{ext}\nRATA2 {avg} ({hits} H / {ab} AB), terjauh {long}m\nGelar: {rank}\n#TantanganHomeRun #160kmh #techgym',
   'card.head': 'Tantangan Home Run [{level}]',
   'card.hr': '{hr} HOME RUN',
   'card.rank': 'Gelar: {rank}{ext}',

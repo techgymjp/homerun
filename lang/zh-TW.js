@@ -102,7 +102,7 @@
   'share.copyFail': '無法複製，請使用 X 或 LINE 按鈕',
   'share.title': '全壘打大賽',
   'share.dialog': '分享成績',
-  'share.text': '⚾ 我在全壘打大賽［{level}］擊出 {hr} 支全壘打！{ext}\n打擊率 {avg}（{ab} 打數 {hits} 安打），最遠 {long}m\n稱號：{rank}\n#全壘打大賽 #160kmh',
+  'share.text': '⚾ 我在全壘打大賽［{level}］擊出 {hr} 支全壘打！{ext}\n打擊率 {avg}（{ab} 打數 {hits} 安打），最遠 {long}m\n稱號：{rank}\n#全壘打大賽 #160kmh #techgym',
   'card.head': '全壘打大賽［{level}］',
   'card.hr': '{hr} 支全壘打',
   'card.rank': '稱號：{rank}{ext}',

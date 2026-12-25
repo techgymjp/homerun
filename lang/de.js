@@ -102,7 +102,7 @@
   'share.copyFail': 'Kopieren fehlgeschlagen. Nutze den X- oder LINE-Button',
   'share.title': 'Homerun-Challenge',
   'share.dialog': 'Ergebnis teilen',
-  'share.text': '⚾ Ich habe {hr} Homeruns in der Homerun-Challenge [{level}] geschlagen!{ext}\nAVG {avg} ({hits} H / {ab} AB), weitester {long}m\nTitel: {rank}\n#HomerunChallenge #160kmh',
+  'share.text': '⚾ Ich habe {hr} Homeruns in der Homerun-Challenge [{level}] geschlagen!{ext}\nAVG {avg} ({hits} H / {ab} AB), weitester {long}m\nTitel: {rank}\n#HomerunChallenge #160kmh #techgym',
   'card.head': 'Homerun-Challenge [{level}]',
   'card.hr': '{hr} HOMERUNS',
   'card.rank': 'Titel: {rank}{ext}',

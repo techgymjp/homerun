@@ -102,7 +102,7 @@
   'share.copyFail': 'Copie impossible. Utilise le bouton X ou LINE',
   'share.title': 'Défi Home Run',
   'share.dialog': 'Partager le résultat',
-  'share.text': '⚾ J’ai frappé {hr} home runs au Défi Home Run [{level}] !{ext}\nMOY. {avg} ({hits} CS / {ab} PB), la plus longue {long}m\nTitre : {rank}\n#DefiHomeRun #160kmh',
+  'share.text': '⚾ J’ai frappé {hr} home runs au Défi Home Run [{level}] !{ext}\nMOY. {avg} ({hits} CS / {ab} PB), la plus longue {long}m\nTitre : {rank}\n#DefiHomeRun #160kmh #techgym',
   'card.head': 'Défi Home Run [{level}]',
   'card.hr': '{hr} HOME RUNS',
   'card.rank': 'Titre : {rank}{ext}',

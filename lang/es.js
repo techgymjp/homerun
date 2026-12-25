@@ -102,7 +102,7 @@
   'share.copyFail': 'No se pudo copiar. Usa el botón de X o LINE',
   'share.title': 'Desafío de Jonrones',
   'share.dialog': 'Compartir resultado',
-  'share.text': '⚾ ¡Conecté {hr} jonrones en Desafío de Jonrones [{level}]!{ext}\nPROM. {avg} ({hits} H / {ab} VB), el más largo {long}m\nTítulo: {rank}\n#DesafioDeJonrones #160kmh',
+  'share.text': '⚾ ¡Conecté {hr} jonrones en Desafío de Jonrones [{level}]!{ext}\nPROM. {avg} ({hits} H / {ab} VB), el más largo {long}m\nTítulo: {rank}\n#DesafioDeJonrones #160kmh #techgym',
   'card.head': 'Desafío de Jonrones [{level}]',
   'card.hr': '{hr} JONRONES',
   'card.rank': 'Título: {rank}{ext}',

@@ -102,7 +102,7 @@
   'share.copyFail': '복사하지 못했습니다. X 또는 LINE 버튼을 이용하세요',
   'share.title': '홈런 경쟁',
   'share.dialog': '결과 공유',
-  'share.text': '⚾ 홈런 경쟁 [{level}]에서 홈런 {hr}개!{ext}\n타율 {avg} ({ab}타수 {hits}안타), 최장 {long}m\n칭호: {rank}\n#홈런경쟁 #160kmh',
+  'share.text': '⚾ 홈런 경쟁 [{level}]에서 홈런 {hr}개!{ext}\n타율 {avg} ({ab}타수 {hits}안타), 최장 {long}m\n칭호: {rank}\n#홈런경쟁 #160kmh #techgym',
   'card.head': '홈런 경쟁 [{level}]',
   'card.hr': '홈런 {hr}개',
   'card.rank': '칭호: {rank}{ext}',

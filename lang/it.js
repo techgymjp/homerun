@@ -102,7 +102,7 @@
   'share.copyFail': 'Impossibile copiare. Usa il pulsante X o LINE',
   'share.title': 'Sfida Fuoricampo',
   'share.dialog': 'Condividi risultato',
-  'share.text': '⚾ Ho battuto {hr} fuoricampo in Sfida Fuoricampo [{level}]!{ext}\nMEDIA {avg} ({hits} V / {ab} AB), il più lungo {long}m\nTitolo: {rank}\n#SfidaFuoricampo #160kmh',
+  'share.text': '⚾ Ho battuto {hr} fuoricampo in Sfida Fuoricampo [{level}]!{ext}\nMEDIA {avg} ({hits} V / {ab} AB), il più lungo {long}m\nTitolo: {rank}\n#SfidaFuoricampo #160kmh #techgym',
   'card.head': 'Sfida Fuoricampo [{level}]',
   'card.hr': '{hr} FUORICAMPO',
   'card.rank': 'Titolo: {rank}{ext}',

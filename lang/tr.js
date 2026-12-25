@@ -102,7 +102,7 @@
   'share.copyFail': 'Kopyalanamadı. X veya LINE düğmesini kullan',
   'share.title': 'Home Run Yarışması',
   'share.dialog': 'Sonucu paylaş',
-  'share.text': '⚾ Home Run Yarışması [{level}]’nda {hr} home run vurdum!{ext}\nORT. {avg} ({hits} V / {ab} AB), en uzun {long}m\nUnvan: {rank}\n#HomeRunYarismasi #160kmh',
+  'share.text': '⚾ Home Run Yarışması [{level}]’nda {hr} home run vurdum!{ext}\nORT. {avg} ({hits} V / {ab} AB), en uzun {long}m\nUnvan: {rank}\n#HomeRunYarismasi #160kmh #techgym',
   'card.head': 'Home Run Yarışması [{level}]',
   'card.hr': '{hr} HOME RUN',
   'card.rank': 'Unvan: {rank}{ext}',
