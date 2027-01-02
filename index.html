@@ -1713,6 +1713,11 @@ function drawCrowd2(list, time, excited) {
   }
 }
 function drawStadium2(time) {
+  // 看板・ビジョンの英数字は、アラビア語（右から左の表示）でも左から右に描く
+  ctx.save(); ctx.direction = 'ltr';
+  try { drawStadium2Body(time); } finally { ctx.restore(); }
+}
+function drawStadium2Body(time) {
   const excited = hrBanner && now - hrBanner.t < 5000;
   const A0 = ST.A0, A1 = ST.A1, E = ST.eye, Bd = ST.board;
   // 照明塔の柱（スタンドの奥）
