@@ -5,7 +5,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'www');
 fs.rmSync(out, { recursive: true, force: true });
-for (const item of ['index.html', 'js', 'lang', 'ogp.jpg']) {   // ogp.jpg はシェア用のカード画像
+for (const item of ['index.html', 'js', 'lang', 'ogp.jpg', 'favicon.ico', 'favicon.png', 'apple-touch-icon.png']) {   // ogp.jpg はシェア用のカード画像、favicon・apple-touch-icon はブラウザのタブやホーム画面のアイコン（元画像は docs/store/icon-512.png）
   const src = path.join(root, item);
   if (fs.existsSync(src)) fs.cpSync(src, path.join(out, item), { recursive: true });
 }
