@@ -290,6 +290,18 @@ function setLang(l) {
   applyLang();
 }
 
+// 画面上部の表示（投球数・球速・ホームラン）のうち、横方向で x0〜x1 に重なるものの下端。表示が出ていないときは 0
+let hudRects = { t: -1, list: [] };
+function hudBottom(x0, x1) {
+  if (hudRects.t !== now) {
+    const el = document.getElementById('hud'), list = [];
+    if (el && !el.classList.contains('hidden')) for (const c of el.children) { const r = c.getBoundingClientRect(); if (r.height > 0 && r.top < H * 0.3) list.push(r); }
+    hudRects = { t: now, list };
+  }
+  let v = 0;
+  for (const r of hudRects.list) if (r.right > x0 && r.left < x1) v = Math.max(v, r.bottom);
+  return v;
+}
 function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = window.innerWidth; H = window.innerHeight;
@@ -1624,18 +1636,24 @@ function drawStadium2(time) {
   stBand(-E, E, 0, lowY(0), ST.DL, lowY(ST.DL), '#0b2418');
   stBand(-E, E, ST.DL, lowY(ST.DL), ST.DL, upY(ST.UD0) - 2.6, '#081a11');
   // 大型ビジョン（センターの上段）
-  stBand(-7 * DEG, 7 * DEG, ST.UD0 + 4, upY(ST.UD0) - 2, ST.UD0 + 4, upY(ST.UD1) + 1.5, '#0a0d16');
+  // 画面上部の表示（投球数・球速・ホームラン）に隠れないよう、上段の低めに置く
+  stBand(-7 * DEG, 7 * DEG, ST.UD0 + 4, upY(ST.UD0) - 2, ST.UD0 + 4, upY(ST.UD1) - 3, '#0a0d16');
   // 大型ビジョンの左右は上段の奥の壁
   for (const [p0, p1] of [[-Bd, -7 * DEG], [7 * DEG, Bd]]) stBand(p0, p1, ST.UD0 + 4, upY(ST.UD0) - 2.6, ST.UD0 + 4, upY(ST.UD1) + 3.5, '#0d1428');
   {
-    const d = ST.UD0 + 3.9, y0 = upY(ST.UD1) - 0.5, y1 = upY(ST.UD0) + 6, w = 6.2 * DEG;
+    const d = ST.UD0 + 3.9, y0 = upY(ST.UD1) - 4, y1 = upY(ST.UD0) + 2, w = 6.2 * DEG;
     const tl = stP(-w, d, y0), tr = stP(w, d, y0), bl = stP(-w, d, y1);
+    // ビジョンの上端が画面上部の表示にかかる（または画面の外に出る）ときは、文字が途中で切れないよう画面だけ光らせる
+    const ptl = proj(...tl), ptr = proj(...tr), pbl = proj(...bl);
+    const showText = ptl && ptr && pbl && Math.min(ptl.y, ptr.y) > hudBottom(Math.min(ptl.x, pbl.x), ptr.x) + 2 && Math.min(ptl.x, pbl.x) > 0 && ptr.x < W;
     onPlane(tl, tr, bl, 320, 150, () => {
       const g = ctx.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, '#0d1f45'); g.addColorStop(1, '#050b1c');
       ctx.fillStyle = g; ctx.fillRect(0, 0, 320, 150);
       ctx.strokeStyle = '#2a64ff'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 316, 146);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if (excited) {
+      if (!showText) {
+        if (excited) { ctx.fillStyle = `hsla(${(time / 5) % 360},95%,60%,0.35)`; ctx.fillRect(6, 6, 308, 138); }
+      } else if (excited) {
         ctx.fillStyle = `hsl(${(time / 5) % 360},95%,62%)`; ctx.font = '900 54px sans-serif'; ctx.fillText('HOME RUN!!', 160, 62);
         ctx.fillStyle = '#fff'; ctx.font = '900 30px sans-serif'; ctx.fillText(hrBanner.dist ? hrBanner.dist + ' m' : '', 160, 116);
       } else {
