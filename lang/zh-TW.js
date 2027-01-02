@@ -103,6 +103,8 @@
   'share.title': '全壘打大賽',
   'share.dialog': '分享成績',
   'share.text': '⚾ 我在全壘打大賽［{level}］擊出 {hr} 支全壘打！{ext}\n打擊率 {avg}（{ab} 打數 {hits} 安打），最遠 {long}m\n稱號：{rank}\n#全壘打大賽 #160kmh #techgym',
+  'share.textMid': '⚾ 全壘打大賽［{level}］{n} 球擊出 {hr} 支全壘打！\n打擊率 {avg}（{ab} 打數 {hits} 安打），最遠 {long}m\n#全壘打大賽 #160kmh #techgym',
+  'brk.title': '{n} 球結束', 'brk.sub': '休息一下，分享目前的成績吧', 'brk.continue': '▶ 繼續', 'card.mid': '{n} 球結束時',
   'card.head': '全壘打大賽［{level}］',
   'card.hr': '{hr} 支全壘打',
   'card.rank': '稱號：{rank}{ext}',

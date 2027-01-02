@@ -103,6 +103,8 @@
   'share.title': 'Desafio de Home Run',
   'share.dialog': 'Compartilhar resultado',
   'share.text': '⚾ Fiz {hr} home runs no Desafio de Home Run [{level}]!{ext}\nMÉDIA {avg} ({hits} R / {ab} VB), mais longa {long}m\nTítulo: {rank}\n#DesafioDeHomeRun #160kmh #techgym',
+  'share.textMid': '⚾ {hr} home runs em {n} arremessos no Desafio de Home Run [{level}]!\nMÉDIA {avg} ({hits} R / {ab} VB), mais longa {long}m\n#DesafioDeHomeRun #160kmh #techgym',
+  'brk.title': '{n} ARREMESSOS', 'brk.sub': 'Faça uma pausa e compartilhe seu progresso', 'brk.continue': '▶ Continuar', 'card.mid': 'Após {n} arremessos',
   'card.head': 'Desafio de Home Run [{level}]',
   'card.hr': '{hr} HOME RUNS',
   'card.rank': 'Título: {rank}{ext}',

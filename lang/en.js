@@ -47,6 +47,8 @@
   'share.copied': 'Copied! Paste it into your favorite app', 'share.copyFail': 'Couldn\'t copy. Please use the X or LINE button',
   'share.title': 'Homerun Challenge', 'share.dialog': 'Share result',
   'share.text': '⚾ I hit {hr} home runs in Homerun Challenge [{level}]!{ext}\nAVG {avg} ({hits} H / {ab} AB), longest {long}m\nTitle: {rank}\n#HomerunChallenge #160kmh #techgym',
+  'share.textMid': '⚾ {hr} home runs in {n} pitches in Homerun Challenge [{level}]!\nAVG {avg} ({hits} H / {ab} AB), longest {long}m\n#HomerunChallenge #160kmh #techgym',
+  'brk.title': '{n} PITCHES DONE', 'brk.sub': 'Take a breather and share your progress', 'brk.continue': '▶ Continue', 'card.mid': 'After {n} pitches',
   'card.head': 'Homerun Challenge [{level}]', 'card.hr': '{hr} HOME RUNS', 'card.rank': 'Title: {rank}{ext}',
   'card.avg': 'AVG {avg} ({hits} H / {ab} AB)', 'card.long': 'Longest drive {long}m', 'card.tags': '#HomerunChallenge  #160kmh',
   'pause.title': 'PAUSED', 'pause.resume': '▶ Resume', 'sep': '  ',

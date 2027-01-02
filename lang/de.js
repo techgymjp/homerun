@@ -103,6 +103,8 @@
   'share.title': 'Homerun-Challenge',
   'share.dialog': 'Ergebnis teilen',
   'share.text': '⚾ Ich habe {hr} Homeruns in der Homerun-Challenge [{level}] geschlagen!{ext}\nAVG {avg} ({hits} H / {ab} AB), weitester {long}m\nTitel: {rank}\n#HomerunChallenge #160kmh #techgym',
+  'share.textMid': '⚾ {hr} Homeruns nach {n} Würfen in der Homerun-Challenge [{level}]!\nAVG {avg} ({hits} H / {ab} AB), weitester {long}m\n#HomerunChallenge #160kmh #techgym',
+  'brk.title': '{n} WÜRFE GESCHAFFT', 'brk.sub': 'Kurze Pause – teile deinen Zwischenstand', 'brk.continue': '▶ Weiter', 'card.mid': 'Nach {n} Würfen',
   'card.head': 'Homerun-Challenge [{level}]',
   'card.hr': '{hr} HOMERUNS',
   'card.rank': 'Titel: {rank}{ext}',

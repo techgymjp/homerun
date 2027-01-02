@@ -103,6 +103,8 @@
   'share.title': 'Home Run Yarışması',
   'share.dialog': 'Sonucu paylaş',
   'share.text': '⚾ Home Run Yarışması [{level}]’nda {hr} home run vurdum!{ext}\nORT. {avg} ({hits} V / {ab} AB), en uzun {long}m\nUnvan: {rank}\n#HomeRunYarismasi #160kmh #techgym',
+  'share.textMid': '⚾ Home Run Yarışması [{level}]’nda {n} atışta {hr} home run!\nORT. {avg} ({hits} V / {ab} AB), en uzun {long}m\n#HomeRunYarismasi #160kmh #techgym',
+  'brk.title': '{n} ATIŞ TAMAM', 'brk.sub': 'Biraz soluklan ve şu ana kadarki sonucunu paylaş', 'brk.continue': '▶ Devam et', 'card.mid': '{n} atış sonunda',
   'card.head': 'Home Run Yarışması [{level}]',
   'card.hr': '{hr} HOME RUN',
   'card.rank': 'Unvan: {rank}{ext}',

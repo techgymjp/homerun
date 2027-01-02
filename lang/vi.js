@@ -103,6 +103,8 @@
   'share.title': 'Thử thách Home Run',
   'share.dialog': 'Chia sẻ kết quả',
   'share.text': '⚾ Mình đã đánh {hr} home run trong Thử thách Home Run [{level}]!{ext}\nTỈ LỆ {avg} ({hits} H / {ab} AB), xa nhất {long}m\nDanh hiệu: {rank}\n#ThuThachHomeRun #160kmh #techgym',
+  'share.textMid': '⚾ {hr} home run sau {n} quả trong Thử thách Home Run [{level}]!\nTỈ LỆ {avg} ({hits} H / {ab} AB), xa nhất {long}m\n#ThuThachHomeRun #160kmh #techgym',
+  'brk.title': 'XONG {n} QUẢ', 'brk.sub': 'Nghỉ một chút và chia sẻ thành tích hiện tại', 'brk.continue': '▶ Tiếp tục', 'card.mid': 'Sau {n} quả',
   'card.head': 'Thử thách Home Run [{level}]',
   'card.hr': '{hr} HOME RUN',
   'card.rank': 'Danh hiệu: {rank}{ext}',

@@ -103,6 +103,8 @@
   'share.title': 'แข่งตีโฮมรัน',
   'share.dialog': 'แชร์ผลลัพธ์',
   'share.text': '⚾ ฉันตีโฮมรันได้ {hr} ครั้งในเกมแข่งตีโฮมรัน [{level}]!{ext}\nค่าเฉลี่ย {avg} ({hits} ฮิต / {ab} ครั้ง) ไกลสุด {long} ม.\nฉายา: {rank}\n#แข่งตีโฮมรัน #160kmh #techgym',
+  'share.textMid': '⚾ แข่งตีโฮมรัน [{level}] {n} ลูก ตีโฮมรันได้ {hr} ครั้ง!\nค่าเฉลี่ย {avg} ({hits} ฮิต / {ab} ครั้ง) ไกลสุด {long} ม.\n#แข่งตีโฮมรัน #160kmh #techgym',
+  'brk.title': 'จบ {n} ลูก', 'brk.sub': 'พักสักครู่ แล้วแชร์ผลงานที่ผ่านมา', 'brk.continue': '▶ เล่นต่อ', 'card.mid': 'หลังจาก {n} ลูก',
   'card.head': 'แข่งตีโฮมรัน [{level}]',
   'card.hr': 'โฮมรัน {hr} ครั้ง',
   'card.rank': 'ฉายา: {rank}{ext}',

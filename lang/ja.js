@@ -47,6 +47,8 @@
   'share.copied': '結果をコピーしました！SNSに貼り付けてください', 'share.copyFail': 'コピーできませんでした。X・LINEボタンを使ってください',
   'share.title': 'ホームラン競争', 'share.dialog': '結果をシェア',
   'share.text': '⚾ホームラン競争【{level}】で{hr}本塁打！{ext}\n打率{avg}（{hits}安打/{ab}打数）・最長{long}m\n称号：{rank}\n#ホームラン競争 #体感160km #techgym',
+  'share.textMid': '⚾ホームラン競争【{level}】{n}球で{hr}本塁打！\n打率{avg}（{hits}安打/{ab}打数）・最長{long}m\n#ホームラン競争 #体感160km #techgym',
+  'brk.title': '{n}球終了', 'brk.sub': 'ひと休み。ここまでの成績をシェアしよう', 'brk.continue': '▶ 続ける', 'card.mid': '{n}球終了時点',
   'card.head': 'ホームラン競争【{level}】', 'card.hr': '{hr}本塁打', 'card.rank': '称号：{rank}{ext}',
   'card.avg': '打率 {avg}（{hits}安打 / {ab}打数）', 'card.long': '最長飛距離 {long}m', 'card.tags': '#ホームラン競争  #体感160km',
   'pause.title': '一時停止中', 'pause.resume': '▶ 再開', 'sep': '　',

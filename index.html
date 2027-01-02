@@ -39,7 +39,7 @@
   #hud .box { white-space: nowrap; }
   @media (max-width: 360px) { #hud { padding-left: 8px; padding-right: 8px; gap: 5px; } #hud .box { padding: 6px 7px; } }
   :root:not(:lang(ja)):not(:lang(ko)):not(:lang(zh-TW)) #hud .lbl { font-size: 9.5px; letter-spacing: -.01em; }
-  #eAvg, #eLong, #latV, #hAvg, #hHit, .calib .row { direction: ltr; unicode-bidi: isolate; }
+  #eAvg, #eLong, #bAvg, #bLong, #latV, #hAvg, #hHit, .calib .row { direction: ltr; unicode-bidi: isolate; }
   #board { text-align: center; min-width: 120px; }
   #board .spd { font-size: 22px; color: #7fe3ff; font-variant-numeric: tabular-nums; }
   .hidden { display: none !important; }
@@ -156,6 +156,28 @@
     <!-- /web-only -->
     <button class="btn" id="again" data-i18n="end.again">もう一度</button>
     <button class="btn alt" id="toTitle" data-i18n="end.toTitle">難易度を選ぶ</button>
+  </div>
+</div>
+
+<!-- 20 球ごとの休憩：ここまでの成績を見せて、シェアできるようにする -->
+<div id="brk" class="overlay hidden">
+  <div class="panel">
+    <h1 id="brkTitle">20球終了</h1>
+    <div class="sub" data-i18n="brk.sub">ひと休み。ここまでの成績をシェアしよう</div>
+    <div class="stats">
+      <div class="stat" style="grid-column:1 / -1"><b id="bAvg">.000</b><span><span data-i18n="end.avg">打率</span><span id="bAvgDetail"></span></span></div>
+      <div class="stat"><b id="bHr">0</b><span data-i18n="end.hr">ホームラン</span></div>
+      <div class="stat"><b id="bLong">0m</b><span data-i18n="end.long">最長飛距離</span></div>
+    </div>
+    <button class="btn share" id="brkShareBtn"><span data-i18n="share.btn">📤 結果をシェア</span><small id="brkShareMsg"></small></button>
+    <!-- web-only: アプリでは共有メニューを使うので、iOS アプリには同梱しない -->
+    <div class="shareRow">
+      <a class="sbtn" id="brkShareX" target="_blank" rel="noopener" data-i18n="share.x">𝕏 ポスト</a>
+      <a class="sbtn" id="brkShareLine" target="_blank" rel="noopener">LINE</a>
+      <button class="sbtn" id="brkShareCopy" data-i18n="share.copy">コピー</button>
+    </div>
+    <!-- /web-only -->
+    <button class="btn" id="brkContinue" data-i18n="brk.continue">▶ 続ける</button>
   </div>
 </div>
 
@@ -749,6 +771,7 @@ function formatAvg(h, ab) {
 function startGame(key) {
   levelKey = key; level = LEVELS[key];
   resetStats(); pitchNo = 0;
+  document.getElementById('brk').classList.add('hidden');
   totalPitches = TOTAL_PITCHES; extended = false;
   document.getElementById('title').classList.add('hidden');
   document.getElementById('end').classList.add('hidden');
@@ -978,6 +1001,27 @@ function nextPitch() {
   stats.ab = pitchNo;
   updateHud();
   if (pitchNo >= totalPitches) { endGame(); return; }
+  if (pitchNo % BREAK_EVERY === 0) { showBreak(); return; }
+  toReady(700);
+}
+
+// 20 球ごとに一区切り：ここまでの成績を出し、シェアできるようにする（「続ける」で次の球へ）
+const BREAK_EVERY = 20;
+function showBreak() {
+  state = 'break'; stateT = now;
+  msg = null; marks = null;
+  $('brkTitle').textContent = t('brk.title', { n: pitchNo });
+  $('bAvg').textContent = formatAvg(totalHits(), stats.ab);
+  $('bAvgDetail').textContent = t('end.avgDetail', { h: totalHits(), ab: stats.ab });
+  $('bHr').textContent = stats.hr;
+  $('bLong').textContent = stats.longest + 'm';
+  lastResult = { mid: true, n: pitchNo, extended: false, level: t('lv.' + levelKey), rank: '', hr: stats.hr, hits: totalHits(), ab: stats.ab, avg: formatAvg(totalHits(), stats.ab), longest: stats.longest };
+  prepareShare('brk');
+  document.getElementById('brk').classList.remove('hidden');
+}
+function endBreak() {
+  if (state !== 'break') return;
+  document.getElementById('brk').classList.add('hidden');
   toReady(700);
 }
 
@@ -1015,19 +1059,24 @@ const SHARE_URL = 'https://techgymjp.github.io/homerun/';   // シェア時に�
 const shareUrl = () => SHARE_URL;
 function shareText() {
   const r = lastResult;
+  if (r.mid) return t('share.textMid', { level: r.level, n: r.n, hr: r.hr, avg: r.avg, hits: r.hits, ab: r.ab, long: r.longest });
   return t('share.text', { level: r.level, hr: r.hr, ext: r.extended ? t('end.extended') : '', avg: r.avg, hits: r.hits, ab: r.ab, long: r.longest, rank: r.rank });
 }
-function prepareShare() {
+// どの画面のシェアボタンか：'' は試合終了画面、'brk' は 20 球ごとの休憩画面
+const shareId = (pre, name) => pre ? pre + name[0].toUpperCase() + name.slice(1) : name;
+let sharePre = '';
+function prepareShare(pre = '') {
+  sharePre = pre;
   const text = shareText(), url = shareUrl();
   /* web-only */
   // X・LINE・コピーのボタンは Web 版だけ（iOS アプリには同梱しないので、無いときは何もしない）
-  if ($('shareX')) $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + (url ? '&url=' + encodeURIComponent(url) : '');
-  if ($('shareLine')) $('shareLine').href = 'https://line.me/R/share?text=' + encodeURIComponent(text + (url ? '\n' + url : ''));
+  const X = $(shareId(pre, 'shareX')), L = $(shareId(pre, 'shareLine'));
+  if (X) X.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + (url ? '&url=' + encodeURIComponent(url) : '');
+  if (L) L.href = 'https://line.me/R/share?text=' + encodeURIComponent(text + (url ? '\n' + url : ''));
   /* /web-only */
-  $('shareMsg').textContent = t(NATIVE ? 'share.noteNative' : navigator.share ? 'share.noteImage' : 'share.noteLinks');
+  $(shareId(pre, 'shareMsg')).textContent = t(NATIVE ? 'share.noteNative' : navigator.share ? 'share.noteImage' : 'share.noteLinks');
   // アプリでは共有メニューに X・LINE も出るので、個別のボタンは隠す
-  const row = document.querySelector('.shareRow');
-  if (row) row.classList.toggle('hidden', NATIVE);
+  document.querySelectorAll('.shareRow').forEach(row => row.classList.toggle('hidden', NATIVE));
 }
 /* web-only */
 // 成績カード画像（1200x630）
@@ -1053,7 +1102,7 @@ function makeShareImage() {
   g.fillStyle = gold; g.font = font(900, 150); const hrText = t('card.hr', { hr: r.hr });
   if (hrText.length > 8) g.font = font(900, 112);
   g.fillText(hrText, 600, 200, 1100);
-  g.fillStyle = '#ff9d3c'; g.font = font(900, 52); g.fillText(t('card.rank', { rank: r.rank, ext: r.extended ? t('end.extended') : '' }), 600, 330, 1120);
+  g.fillStyle = '#ff9d3c'; g.font = font(900, 52); g.fillText(r.mid ? t('card.mid', { n: r.n }) : t('card.rank', { rank: r.rank, ext: r.extended ? t('end.extended') : '' }), 600, 330, 1120);
   g.fillStyle = '#ffffff'; g.font = font(800, 44);
   g.fillText(t('card.avg', { avg: r.avg, hits: r.hits, ab: r.ab }), 600, 420, 1120);
   g.fillText(t('card.long', { long: r.longest }), 600, 490, 1120);
@@ -1063,7 +1112,7 @@ function makeShareImage() {
 /* /web-only */
 async function shareResult() {
   if (!lastResult) return;
-  const text = shareText(), url = shareUrl(), msg = $('shareMsg');
+  const text = shareText(), url = shareUrl();
   // Android アプリでは Android の共有メニューを出す
   const nativeShare = plugin('Share');
   if (nativeShare) {
@@ -1097,7 +1146,7 @@ async function copyResult() {
       ta.select(); ok = document.execCommand('copy'); ta.remove();
     } catch (e) {}
   }
-  $('shareMsg').textContent = t(ok ? 'share.copied' : 'share.copyFail');
+  $(shareId(sharePre, 'shareMsg')).textContent = t(ok ? 'share.copied' : 'share.copyFail');
 }
 /* /web-only */
 
@@ -1802,7 +1851,10 @@ document.getElementById('latPlus').addEventListener('click', () => nudgeCalib(10
 document.getElementById('latAuto').addEventListener('change', e => { calib.auto = e.target.checked; calib.samples = []; saveCalib(); });
 saveCalib();
 document.getElementById('shareBtn').addEventListener('click', shareResult);
+document.getElementById('brkShareBtn').addEventListener('click', shareResult);
+document.getElementById('brkContinue').addEventListener('click', endBreak);
 /* web-only */ if (document.getElementById('shareCopy')) document.getElementById('shareCopy').addEventListener('click', copyResult); /* /web-only */
+/* web-only */ if (document.getElementById('brkShareCopy')) document.getElementById('brkShareCopy').addEventListener('click', copyResult); /* /web-only */
 // 延長戦：リワード広告を最後まで見たら、成績を引き継いで 10 球追加で打てる
 let extraBusy = false;
 document.getElementById('extraBtn').addEventListener('click', async () => {

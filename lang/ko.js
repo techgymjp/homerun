@@ -103,6 +103,8 @@
   'share.title': '홈런 경쟁',
   'share.dialog': '결과 공유',
   'share.text': '⚾ 홈런 경쟁 [{level}]에서 홈런 {hr}개!{ext}\n타율 {avg} ({ab}타수 {hits}안타), 최장 {long}m\n칭호: {rank}\n#홈런경쟁 #160kmh #techgym',
+  'share.textMid': '⚾ 홈런 경쟁 [{level}] {n}구에서 홈런 {hr}개!\n타율 {avg} ({ab}타수 {hits}안타), 최장 {long}m\n#홈런경쟁 #160kmh #techgym',
+  'brk.title': '{n}구 종료', 'brk.sub': '잠깐 쉬어 가요. 지금까지의 성적을 공유해 보세요', 'brk.continue': '▶ 계속하기', 'card.mid': '{n}구 종료 시점',
   'card.head': '홈런 경쟁 [{level}]',
   'card.hr': '홈런 {hr}개',
   'card.rank': '칭호: {rank}{ext}',

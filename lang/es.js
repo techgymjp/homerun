@@ -103,6 +103,8 @@
   'share.title': 'Desafío de Jonrones',
   'share.dialog': 'Compartir resultado',
   'share.text': '⚾ ¡Conecté {hr} jonrones en Desafío de Jonrones [{level}]!{ext}\nPROM. {avg} ({hits} H / {ab} VB), el más largo {long}m\nTítulo: {rank}\n#DesafioDeJonrones #160kmh #techgym',
+  'share.textMid': '⚾ ¡{hr} jonrones en {n} lanzamientos en Desafío de Jonrones [{level}]!\nPROM. {avg} ({hits} H / {ab} VB), el más largo {long}m\n#DesafioDeJonrones #160kmh #techgym',
+  'brk.title': '{n} LANZAMIENTOS', 'brk.sub': 'Tómate un respiro y comparte tu progreso', 'brk.continue': '▶ Continuar', 'card.mid': 'Tras {n} lanzamientos',
   'card.head': 'Desafío de Jonrones [{level}]',
   'card.hr': '{hr} JONRONES',
   'card.rank': 'Título: {rank}{ext}',
