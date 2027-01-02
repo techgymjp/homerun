@@ -21,7 +21,7 @@ Web 版：https://techgymjp.github.io/homerun/ （GitHub Pages。既定ブラン
 - 15 言語に対応：日本語・英語・スペイン語・ポルトガル語・ドイツ語・フランス語・イタリア語・韓国語・繁体字中国語・インドネシア語・ロシア語・ベトナム語・トルコ語・タイ語・アラビア語（端末の言語で自動選択。タイトル画面の 🌐 メニューで切り替え。アラビア語は右から左の表示）
   - 文言は `lang/<言語>.js` にある。言語を足すときは `lang/` にファイルを作り、index.html の `LANGS`・`LANG_NAMES` と `<script src="lang/…">` に加える
   - Android のアプリ名は `android/app/src/main/res/values-<言語>/strings.xml`
-  - Google Play 用の各言語のスクリーンショットとフィーチャーグラフィックは `docs/store/play/<ロケール>/`（`npm run build && node scripts/store-images/play-shots.js` で作り直せる）
+  - Google Play 用の各言語のスクリーンショットとフィーチャーグラフィックは `docs/store/play/<ロケール>/`（`npm run build && node scripts/store-images/play-shots.js` で作り直せる。`ONLY=ja-JP,en-US` で言語を絞れる）。このとき、キャプション付き画像の元画像 `docs/store/ja-*.png`・`docs/store/en-*.png` も撮り直すので、続けて `node scripts/store-images/render.js` を実行すると `fastlane/metadata/android/<ロケール>/images/` のキャプション付き画像とフィーチャーグラフィックも新しくなる
 
 ## タイミング補正
 

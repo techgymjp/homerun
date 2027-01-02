@@ -1,6 +1,7 @@
 // Google Play 用のスクリーンショット（各言語のゲーム画面）とフィーチャーグラフィックを作る
 //   npm run build && node scripts/store-images/play-shots.js
 // 出力：docs/store/play/<locale>/screenshots/1.jpg〜6.jpg（1080×1920）と docs/store/play/<locale>/feature-graphic.png（1024×500）
+// あわせて、キャプション付き画像（render.js）の元画像 docs/store/ja-*.png と docs/store/en-*.png（1-pitch・2-impact・3-homerun・4-result）も撮る
 // フィーチャーグラフィックの文字は titles_locale.json（Google Play に登録済みの各言語のタイトル）。Noto Sans CJK / Thai / Arabic のフォントが必要
 const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
 const fs = require('fs'), path = require('path');
@@ -15,7 +16,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch();
   const fp = await b.newPage({ viewport: { width: 1024, height: 500 } });
+  // ONLY=ja-JP,en-US のように指定すると、その言語だけ作る
+  const only = (process.env.ONLY || '').split(',').filter(Boolean);
   for (const [loc, lang] of Object.entries(GAME_LANG)) {
+    if (only.length && !only.includes(loc)) continue;
     const dir = `${OUT}/${loc}/screenshots`; fs.mkdirSync(dir, { recursive: true });
     // 360×640 の画面を 3 倍で撮る＝1080×1920
     const ctx = await b.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: lang });
@@ -26,6 +30,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // アプリ版の見た目にそろえる（Web 版だけのボタンは隠す）
     await p.addStyleTag({ content: '#playLink,.shareRow{display:none!important}' });
     const shot = n => p.screenshot({ path: `${dir}/${n}.jpg`, type: 'jpeg', quality: 92 });
+    // render.js の元画像（日本語と英語だけ）
+    const SRC = { 'ja-JP': 'ja', 'en-US': 'en' }[loc];
+    const src = async name => { if (SRC) await p.screenshot({ path: `${REPO}/docs/store/${SRC}-${name}.png` }); };
     // 投球を始めて、ボールが pos(0〜1) まで来た瞬間に止める（遠近法でボールは最後に大きく見えるので 0.9 以上がよい）
     const pitchAt = (pos, typeIdx) => p.evaluate(([pos, ti]) => new Promise(res => {
       paused = false; msg = null; marks = null; batted = null; hrBanner = null;
@@ -41,23 +48,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(1500);
     // 2. 投球（ボールが向かってくる）
     await pitchAt(0.93, 1); await p.evaluate(() => showPitchInfo()); await sleep(120);
-    await p.evaluate(() => showPitchInfo()); await sleep(80); await shot(2);
+    await p.evaluate(() => showPitchInfo()); await sleep(80); await shot(2); await src('1-pitch');
     // 3. ジャストミートの打球（飛距離が伸びていく）
     await p.evaluate(() => { paused = false; pitch.t0 -= (pitch.tArr - now); pitch.tArr = now; swing = { sx: CX, sy: CY, t: now, dt: 0, ex: 0.01, ey: -0.03 }; hitBall(0.05, 0.12, 0.01, -0.03, 0); stats.just++; });
     await sleep(900); await p.evaluate(() => { paused = true; }); await sleep(120); await shot(3);
     // 1. ホームランと花火
     await p.evaluate(() => { paused = false; });
     for (let i = 0; i < 40; i++) { await sleep(150); if (await p.evaluate(() => !!hrBanner && now - hrBanner.t > 1300)) break; }
-    await p.evaluate(() => { paused = true; }); await sleep(120); await shot(1);
+    await p.evaluate(() => { paused = true; }); await sleep(120); await shot(1); await src('3-homerun');
     // 4. 空振り（ズレた方向とタイミングが出る）
     await p.evaluate(() => { paused = false; nextPitch(); });
     await pitchAt(0.3, 4); await p.evaluate(() => { paused = false; });
     await p.evaluate(() => { const tg = pitch.target, D = 0 - CAM0.z; const sx = CX + (tg.x - CAM0.x) * F0 / D + 70, sy = CY - (tg.y - CAM0.y) * F0 / D + 10; doSwing(sx, sy, pitch.tArr + 60 + calib.ms); });
     for (let i = 0; i < 30; i++) { await sleep(100); if (await p.evaluate(() => state === 'result' && now - stateT > 350)) break; }
     await p.evaluate(() => { paused = true; }); await sleep(120); await shot(4);
+    // インパクトの瞬間（元画像の 2-impact）：ボールがバットに当たった直後で止める
+    if (SRC) {
+      await p.evaluate(() => { paused = false; msg = null; marks = null; batted = null; hrBanner = null; state = 'result'; stateT = now; nextPitch(); });
+      await pitchAt(0.97, 0);
+      await p.evaluate(() => new Promise(res => { paused = false; pitch.t0 -= (pitch.tArr - now); pitch.tArr = now; swing = { sx: CX, sy: CY, t: now - 0.45 * SWING_MS, dt: 0, ex: 0.01, ey: -0.03 }; hitBall(0.05, 0.12, 0.01, -0.03, 0); stats.just++;
+        const t0 = now, chk = () => { if (now - t0 >= 25) { paused = true; res(); } else requestAnimationFrame(chk); }; chk(); }));
+      await sleep(120); await src('2-impact');
+    }
     // 5. 試合終了（成績と称号）
     await p.evaluate(() => { paused = false; msg = null; stats = { hr: 34, hit: 27, longest: 153, just: 11, ab: 100 }; pitchNo = 100; endGame(); document.getElementById('extraBtn').classList.add('hidden'); });
     await sleep(400); await shot(5);
+    // 元画像はアプリ版の見た目（共有メニューの案内）にそろえる
+    if (SRC) { await p.evaluate(() => { $('shareMsg').textContent = t('share.noteNative'); }); await sleep(100); await src('4-result'); }
     await ctx.close();
 
     // フィーチャーグラフィック：試合中の画面（ホームランの場面）を背景に、登録済みタイトルを載せる
