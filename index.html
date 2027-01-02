@@ -1523,11 +1523,16 @@ const groundTex = (() => {
     for (let sz = size / 2; sz >= 8; sz /= 2) { const m = document.createElement('canvas'); m.width = m.height = sz; const mg = m.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(mips[mips.length - 1], 0, 0, sz, sz); mips.push(m); }
     return mips;
   };
-  // 芝：1 タイル = 1m。草の葉（奥行き方向に伸びる短い筋）の明暗と、ところどころの濃淡のむら
+  // 芝：1 タイル = 4m。大きな色のむら（刈り込み・水はけ・踏まれて薄いところ）の上に、草の葉（奥行き方向に伸びる短い筋）の明暗
   const grassDraw = (g, S, rnd, wrap) => {
-    for (let i = 0; i < 26; i++) { const x = rnd() * S, y = rnd() * S, r = 18 + rnd() * 40, dark = rnd() < 0.5; wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, dark ? 'rgba(0,30,0,0.16)' : 'rgba(170,230,120,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }); }
+    for (let i = 0; i < 40; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 60 + rnd() * 200, t = rnd();
+      const col = t < 0.45 ? 'rgba(0,25,0,0.2)' : t < 0.85 ? 'rgba(150,210,100,0.14)' : 'rgba(190,200,120,0.16)';
+      wrap(() => { g.save(); g.translate(x, y); g.scale(1, 0.5 + rnd() * 0.8); const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); });
+    }
+    for (let i = 0; i < 26 * 16; i++) { const x = rnd() * S, y = rnd() * S, r = 18 + rnd() * 40, dark = rnd() < 0.5; wrap(() => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, dark ? 'rgba(0,30,0,0.16)' : 'rgba(170,230,120,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }); }
     g.lineCap = 'round';
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 2600 * 16; i++) {
       const x = rnd() * S, y = rnd() * S, len = 5 + rnd() * 11, ang = (rnd() - 0.5) * 0.7, lt = rnd();
       const col = lt < 0.45 ? `rgba(0,35,5,${0.32 + rnd() * 0.3})` : lt < 0.9 ? `rgba(150,215,110,${0.2 + rnd() * 0.2})` : `rgba(220,240,160,${0.25 + rnd() * 0.2})`;
       wrap(() => { g.strokeStyle = col; g.lineWidth = 0.8 + rnd() * 0.9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(ang) * len, y + Math.cos(ang) * len); g.stroke(); });
@@ -1548,16 +1553,7 @@ const groundTex = (() => {
     }
   };
   dirtDraw.seed = 9191;
-  // 芝の大きなむら：1 タイル = 7m。刈り込みや水はけで色が少しずつ違うところ、踏まれて薄くなったところ
-  const patchDraw = (g, S, rnd, wrap) => {
-    for (let i = 0; i < 46; i++) {
-      const x = rnd() * S, y = rnd() * S, r = 10 + rnd() * 38, t = rnd();
-      const col = t < 0.45 ? 'rgba(0,25,0,0.22)' : t < 0.85 ? 'rgba(150,210,100,0.16)' : 'rgba(190,200,120,0.18)';
-      wrap(() => { g.save(); g.translate(x, y); g.scale(1, 0.5 + rnd() * 0.8); const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); });
-    }
-  };
-  patchDraw.seed = 313;
-  return { grass: { mips: mk(256, grassDraw), m: 1 }, dirt: { mips: mk(256, dirtDraw), m: 0.5 }, patch: { mips: mk(128, patchDraw), m: 7 } };
+  return { grass: { mips: mk(1024, grassDraw), m: 4 }, dirt: { mips: mk(256, dirtDraw), m: 0.5 } };
 })();
 // 模様は描く先のキャンバス（ctx）ごとに作って取っておく
 const groundPat = new WeakMap();
@@ -1579,7 +1575,6 @@ function groundAt(sx, sy) {
 }
 // clip（Path2D）の中に、tex の模様を遠近どおりに貼る。画面を横の帯に分け、帯ごとに遠近を平面で近似する
 function texGround(clip, tex, alpha, maxD) {
-  if (fieldMoving && fieldLite) return;   // 重い端末では、カメラが動いている間は模様を省く（止まればまた付く）
   // 地平線の行を探す（ピッチのみで決まる）
   const f = F0 * cam.zoom, yH = CY - f * Math.tan(cam.pitch);
   let y = Math.max(0, Math.ceil(yH + 1));
@@ -1590,7 +1585,7 @@ function texGround(clip, tex, alpha, maxD) {
   const S = tex.mips[0].width;
   while (y < H) {
     // 手前ほど遠近の近似がずれやすいので帯を細くする。カメラが動いている間は粗くして軽くする（動きで継ぎ目は目立たない）
-    const h = fieldMoving ? clamp((y - yH) * 0.12, 2, 16) : clamp((y - yH) * 0.05, 1.5, 6), ym = y + h / 2;
+    const h = fieldMoving ? clamp((y - yH) * 0.07, 2, 9) : clamp((y - yH) * 0.05, 1.5, 6), ym = y + h / 2;
     const P0 = groundAt(0, ym), P1 = groundAt(W, ym), P2 = groundAt(0, ym + 1);
     if (P0 && P1 && P2) {
       const j00 = (P1[0] - P0[0]) / W, j10 = (P1[1] - P0[1]) / W, j01 = P2[0] - P0[0], j11 = P2[1] - P0[1];
@@ -1641,18 +1636,13 @@ function drawSky2() {
 // カメラが動いている間（打球を追うとき）は毎回そのまま描く
 const fieldCache = { cv: null, key: '', lastKey: '' };
 let fieldMoving = false;
-let frameMsMoving = 16;   // カメラが動いている間の 1 コマの時間（ならし）
-let fieldLite = false;    // 一度重いとわかった端末では、以後ずっと軽く描く
 function drawField2Cached() {
   const key = [cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.zoom, W, H, DPR].join(',');
   if (key === fieldCache.key && fieldCache.cv) { ctx.drawImage(fieldCache.cv, 0, 0, W, H); return; }
   if (key !== fieldCache.lastKey) {
-    // 前のフレームと違う＝カメラが動いている。半分の解像度で描いて引き伸ばす（動いている間はぼけが目立たない）
+    // 前のフレームと違う＝カメラが動いている。そのまま描く（質感は落とさず、帯だけ少し粗くする）
     fieldCache.lastKey = key; fieldMoving = true;
-    if (!fieldCache.low) fieldCache.low = document.createElement('canvas');
-    renderFieldTo(fieldCache.low, Math.ceil(W * DPR / 2), Math.ceil(H * DPR / 2), DPR / 2);
-    fieldMoving = false;
-    ctx.drawImage(fieldCache.low, 0, 0, W, H);
+    try { drawField2(); } finally { fieldMoving = false; }
     return;
   }
   // 2 フレーム続けて同じカメラ：取り置きの画像にくっきり描いてから貼る
@@ -1676,8 +1666,7 @@ function drawField2() {
   for (let x = -150, i = 0; x < 150; x += 9, i++) if (i % 2 === 0) poly([[x, 0.001, 4], [x + 9, 0.001, 4], [x + 9, 0.001, 140], [x, 0.001, 140]], 'rgba(255,255,255,0.035)');
   // 外野・ファウルゾーンの芝の質感
   const allG = groundPath([[[-500, 0, -60], [500, 0, -60], [500, 0, 500], [-500, 0, 500]]]);
-  texGround(allG, groundTex.patch, 1, 160);
-  texGround(allG, groundTex.grass, 1, 90);
+  texGround(allG, groundTex.grass, 1, 150);
   // 土（内野・本塁まわり・外野フェンス際）
   poly(geo.dirt, '#a8703f');
   poly(geo.homeCircle, '#a8703f');
@@ -1686,8 +1675,7 @@ function drawField2() {
   // 内野の芝。土との境目は芝が少し盛り上がって影になる
   const ig = groundPath([geo.infieldGrass]);
   poly(geo.infieldGrass, '#237732');
-  texGround(ig, groundTex.patch, 0.8, 160);
-  texGround(ig, groundTex.grass, 1, 90);
+  texGround(ig, groundTex.grass, 1, 150);
   ctx.strokeStyle = 'rgba(25,40,10,0.45)'; ctx.lineWidth = 1.2; ctx.stroke(ig);
   // マウンド
   poly(geo.mound, '#b07a48');
@@ -2734,8 +2722,6 @@ function frame(t) {
   now = clock();
   const rawMs = Math.max(0, now - last);
   const dt = Math.min(0.05, rawMs / 1000); last = now;
-  // カメラが動いている間の描画が重い端末か（1 コマ 20ms 超が続く）を見ておく
-  if (fieldCache.key !== fieldCache.lastKey && rawMs < 200) { frameMsMoving = frameMsMoving * 0.95 + rawMs * 0.05; if (frameMsMoving > 20) fieldLite = true; }
   update(dt);
   render(now);
   requestAnimationFrame(frame);
