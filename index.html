@@ -470,15 +470,53 @@ function tone({ t = 0, dur = 0.2, f = 440, f2 = null, type = 'sine', g = 0.3, de
   gn.gain.setValueAtTime(g, t0); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(gn).connect(dest); o.start(t0); o.stop(t0 + dur + 0.05);
 }
+// 打球音を計算で作る（波形データ）。q＝当たりの良さ 0（詰まり・先っぽ）〜1（芯）、hr＝ホームラン
+//  衝撃の「カッ」＋木のバットの響き（芯は高い響きが強く乾いた音、詰まると低い響きが長く残る鈍い音）
+//  ＋ボールがつぶれる低い音＋スタンドから返る反響
+function makeBatWave(sr, q, hr, rnd = Math.random) {
+  const len = Math.floor(sr * (hr ? 0.9 : 0.6)), out = new Float32Array(len), dry = new Float32Array(Math.floor(sr * 0.12));
+  const pv = 1 + (rnd() - 0.5) * 0.08, L = (a, b) => a + (b - a) * q;
+  // バットの響き：[周波数, 強さ, 減り方（秒）]
+  const modes = [
+    [2450 * pv, L(0.05, 0.38), L(0.008, 0.022)],
+    [1580 * pv, L(0.12, 0.55), L(0.012, 0.03)],
+    [930 * pv, L(0.3, 0.42), L(0.02, 0.028)],
+    [560 * pv, L(0.42, 0.22), L(0.035, 0.018)],
+    [175 * pv, L(0.55, 0.1), L(0.09, 0.02)],   // 詰まったときの「しびれ」
+  ];
+  const ph = modes.map(() => rnd() * 6.283), click = L(0.45, 1.0);
+  let prevN = 0, nl = 0, lp = 0;
+  const lpK = L(0.35, 0.85);   // 詰まった音は高い成分を丸める
+  for (let i = 0; i < dry.length; i++) {
+    const t = i / sr, atk = 1 - Math.exp(-t / 0.0004);
+    nl += (rnd() * 2 - 1 - nl) * 0.45; const hpN = nl - prevN; prevN = nl;   // 衝撃音は 2〜5kHz あたりが中心になるよう帯域を絞る
+    let v = hpN * 2.2 * click * Math.exp(-t / 0.0016);                           // 当たった瞬間の衝撃
+    for (let m = 0; m < modes.length; m++) v += modes[m][1] * Math.sin(6.283 * modes[m][0] * t + ph[m]) * Math.exp(-t / modes[m][2]) * atk;
+    v += 0.32 * Math.sin(6.283 * 135 * t) * Math.exp(-t / 0.011) * atk;   // ボールがつぶれる音
+    lp += (v - lp) * lpK; dry[i] = lp;
+  }
+  // スタンドからの反響：遅れて、こもって、小さくなって返ってくる
+  const echoes = hr ? [[0.11, 0.3], [0.19, 0.22], [0.28, 0.16], [0.38, 0.11], [0.5, 0.07], [0.64, 0.045]] : [[0.11, 0.2], [0.19, 0.13], [0.28, 0.08], [0.38, 0.05]];
+  for (let i = 0; i < dry.length; i++) out[i] += dry[i];
+  echoes.forEach(([d, g], k) => {
+    const off = Math.floor(d * sr), kk = 0.25 / (1 + k * 0.6); let e = 0;
+    for (let i = 0; i < dry.length && off + i < len; i++) { e += (dry[i] - e) * kk; out[off + i] += e * g * 1.6; }
+  });
+  let peak = 0; for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(out[i]));
+  const k = 0.95 / (peak || 1); for (let i = 0; i < len; i++) out[i] *= k;
+  return out;
+}
+function playBat(q, hr, gain) {
+  if (!AC) return;
+  const w = makeBatWave(AC.sampleRate, q, hr), buf = AC.createBuffer(1, w.length, AC.sampleRate);
+  buf.copyToChannel(w, 0);
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; g.gain.value = gain;
+  s.connect(g).connect(master); s.start();
+}
 const sfx = {
   swing() { noiseShot({ dur: 0.18, f: 500, f2: 1800, q: 1.2, g: 0.25, attack: 0.04 }); },
-  crack(power) {
-    noiseShot({ dur: 0.09, f: 2600, q: 0.8, g: 0.9 * power + 0.2 });
-    noiseShot({ dur: 0.05, type: 'highpass', f: 4000, g: 0.5 * power });
-    tone({ dur: 0.07, f: 1500, f2: 700, type: 'triangle', g: 0.35 * power });
-    tone({ dur: 0.1, f: 220, f2: 120, type: 'sine', g: 0.4 });
-  },
-  foul() { noiseShot({ dur: 0.07, f: 1200, q: 1.2, g: 0.45 }); tone({ dur: 0.06, f: 500, f2: 300, type: 'triangle', g: 0.2 }); },
+  crack(power, hr) { const q = clamp((power - 0.2) / 0.8, 0, 1); playBat(q, hr, (0.75 + 0.35 * q) * (hr ? 1.15 : 1)); },
+  foul() { playBat(0.2, false, 0.55); },
   mitt() { noiseShot({ dur: 0.12, type: 'lowpass', f: 700, g: 0.8 }); tone({ dur: 0.12, f: 110, f2: 60, g: 0.5 }); },
   cheer(level, dur) {
     if (!AC) return;
@@ -959,7 +997,7 @@ function hitBall(nt, ns, ex, ey, dt) {
   batted = { path, t0: now, hr, hrIdx, kind, label, sub, dist, ev: Math.round(ev), done: false, hrFired: false, speed: 1.35 };
   if (Math.abs(dt) <= 15 && ns < 0.35) stats.just++;
   const power = clamp(1.2 - e, 0.2, 1);
-  if (kind === 'foul') sfx.foul(); else sfx.crack(power);
+  if (kind === 'foul') sfx.foul(); else sfx.crack(power, hr);
   haptic(kind === 'foul' ? 80 : kind === 'hr' ? [180, 70, 180] : Math.round(100 + power * 80));   // 芯で捉えるほど長く、ホームランは2回
   if (kind === 'hit') { stats.hit++; }
   if (kind === 'hit') sfx.cheer(0.5, 1.4);
