@@ -1627,10 +1627,11 @@ function drawBatterBody() {
 }
 
 // ============================================================
-//  見た目の試作（?look=a：体つき・陰影の作り込み / ?look=b：それに加えて実際のフォームに近い動き）
-//  指定がなければ今までの絵のまま。タップの判定やタイミングには関わらない
+//  打者と投手の見た目。本番は 'b'（体つき・陰影の作り込みと、実際のフォームに近い動き）
+//  比べるために ?look=a（見た目だけ作り込み・動きは以前のまま）と ?look=old（以前の絵）も残す
+//  タップの判定やタイミングには関わらない
 // ============================================================
-const LOOK = (() => { try { const v = (new URLSearchParams(location.search).get('look') || '').toLowerCase(); return v === 'a' || v === 'b' ? v : ''; } catch (e) { return ''; } })();
+const LOOK = (() => { try { const v = (new URLSearchParams(location.search).get('look') || '').toLowerCase(); return v === 'a' ? 'a' : v === 'old' ? '' : 'b'; } catch (e) { return 'b'; } })();
 
 // 先細りの手足（a→b、太さ wa→wb px）。光の当たる側を明るく、反対側を暗くする
 function limbSeg(a, b, wa, wb, light, dark, outline) {
