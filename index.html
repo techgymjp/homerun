@@ -1425,6 +1425,204 @@ function drawStadium(time) {
 }
 
 // ============================================================
+//  球場（本番の絵）：2 層のスタンド、人の形をした観客、バックスクリーンと大型ビジョン、照明塔、看板
+// ============================================================
+const ST = { A0: -118 * DEG, A1: 118 * DEG, DL: 28, UD0: 25, UD1: 52, eye: 5 * DEG, board: 9 * DEG };
+const lowY = d => FENCE_H + 0.6 + d * 0.52;            // 下段の座席の高さ（フェンスから d m 後ろ）
+const upY = d => 23.5 + (d - ST.UD0) * 0.62;          // 上段
+const stP = (ph, d, y) => { const r = fenceR(ph) + d; return [Math.sin(ph) * r, y, Math.cos(ph) * r]; };
+const geo2 = (() => {
+  const g = {};
+  let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // 観客：座席の列に並べる。遠い順に描けるよう、奥から並べておく
+  const SHIRT = ['#f4f4f4', '#f4f4f4', '#13234f', '#13234f', '#1d3f8f', '#ff8a1f', '#e83a3a', '#ffd23f', '#2b2b2b', '#7fb4ff', '#ff9fcf', '#5fd38a'];
+  const HAIR = ['#1b1410', '#2b1d14', '#3a2a1f', '#1b1410', '#6b4a2f', '#d9d2c5'];
+  const add = (list, ph, d, y) => list.push({ ph, d, y, c: SHIRT[(rnd() * SHIRT.length) | 0], h: HAIR[(rnd() * HAIR.length) | 0], j: rnd() * 10, sit: rnd() < 0.85 });
+  g.low = []; g.up = [];
+  for (let k = Math.floor(ST.DL / 0.9) - 1; k >= 0; k--) {
+    const d = 0.6 + k * 0.9;
+    for (let n = 0; n < 230; n++) { const ph = ST.A0 + rnd() * (ST.A1 - ST.A0); if (Math.abs(ph) < ST.eye + 0.5 * DEG) continue; add(g.low, ph, d, lowY(d)); }
+  }
+  for (let k = Math.floor((ST.UD1 - ST.UD0) / 0.9) - 1; k >= 0; k--) {
+    const d = ST.UD0 + 0.6 + k * 0.9;
+    for (let n = 0; n < 140; n++) { const ph = ST.A0 + rnd() * (ST.A1 - ST.A0); if (Math.abs(ph) < ST.board + 1 * DEG) continue; add(g.up, ph, d, upY(d)); }
+  }
+  g.towers = [-58, -30, 30, 58].map(a => a * DEG);
+  return g;
+})();
+// 円弧に沿った帯（ph0〜ph1、d と高さは関数で）を、区切りごとの四角形で塗る
+function stBand(ph0, ph1, dA, yA, dB, yB, fill, n) {
+  n = n || Math.max(2, Math.ceil((ph1 - ph0) / (2 * DEG)));
+  ctx.beginPath(); let any = false;
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const ph = lerp(ph0, ph1, i / n); pts.push(proj(...stP(ph, dA, yA))); }
+  for (let i = n; i >= 0; i--) { const ph = lerp(ph0, ph1, i / n); pts.push(proj(...stP(ph, dB, yB))); }
+  if (pts.some(q => !q)) { // カメラの近くで投影できない点があるときは、区切りごとの四角形で描く
+    for (let i = 0; i < n; i++) { const a = lerp(ph0, ph1, i / n), b = lerp(ph0, ph1, (i + 1) / n); poly([stP(a, dA, yA), stP(b, dA, yA), stP(b, dB, yB), stP(a, dB, yB)], fill); }
+    return;
+  }
+  pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+}
+// 円弧に沿った線（座席の列の段差など）
+function stLine(ph0, ph1, d, y, col, w) {
+  const n = Math.ceil((ph1 - ph0) / (2 * DEG)); ctx.beginPath(); let first = true;
+  for (let i = 0; i <= n; i++) { const q = proj(...stP(lerp(ph0, ph1, i / n), d, y)); if (!q) { first = true; continue; } first ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y); first = false; }
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
+}
+// 3 つの角（左上・右上・左下）に合わせて、平らな面に文字や絵を描く
+function onPlane(tl, tr, bl, w, h, draw) {
+  const A = proj(...tl), B = proj(...tr), C = proj(...bl); if (!A || !B || !C) return;
+  ctx.save(); ctx.setTransform((B.x - A.x) / w * DPR, (B.y - A.y) / w * DPR, (C.x - A.x) / h * DPR, (C.y - A.y) / h * DPR, A.x * DPR, A.y * DPR);
+  draw(); ctx.restore();
+}
+function drawSky2() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#01030a'); g.addColorStop(0.35, '#07112b'); g.addColorStop(0.62, '#15244d'); g.addColorStop(1, '#1d2f5e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  for (let i = 0; i < 40; i++) { const x = (i * 97.3 + 13) % W, y = (i * 53.7) % (H * 0.22); ctx.fillRect(x, y - cam.pitch * 300, 1.1, 1.1); }
+  // 照明で明るくなった空（スタンドの上あたり）
+  const top = proj(0, upY(ST.UD1) + 3, 122 + ST.UD1);
+  if (top) {
+    const hz = ctx.createLinearGradient(0, top.y - H * 0.25, 0, top.y + 10);
+    hz.addColorStop(0, 'rgba(120,150,210,0)'); hz.addColorStop(1, 'rgba(150,175,225,0.28)');
+    ctx.fillStyle = hz; ctx.fillRect(0, top.y - H * 0.25, W, H * 0.25 + 10);
+  }
+}
+function drawField2() {
+  poly([[-500, 0, -60], [500, 0, -60], [500, 0, 500], [-500, 0, 500]], '#1e6a2a');
+  for (const s of geo.stripes) poly(s, '#24792f');
+  // 刈り目の市松模様：斜めの帯をうっすら重ねる
+  for (let x = -150, i = 0; x < 150; x += 9, i++) if (i % 2 === 0) poly([[x, 0.001, 4], [x + 9, 0.001, 4], [x + 9, 0.001, 140], [x, 0.001, 140]], 'rgba(255,255,255,0.035)');
+  poly(geo.dirt, '#a8703f');
+  poly(geo.infieldGrass, '#237732');
+  poly(geo.mound, '#b07a48');
+  poly(geo.rubber, '#f2f2f2');
+  poly(geo.homeCircle, '#a8703f');
+  for (const t of geo.track) poly(t, '#8a5c35');
+  for (const l of geo.lines) poly(l, 'rgba(255,255,255,0.88)');
+  for (const b of geo.bases) poly(b, '#ffffff');
+  poly(geo.plate, '#ffffff');
+}
+function drawCrowd2(list, time, excited) {
+  for (const c of list) {
+    const stand = excited || !c.sit;
+    const hop = excited ? Math.abs(Math.sin(time / 130 + c.j)) * 0.5 : 0;
+    const p = proj(...stP(c.ph, c.d, c.y + hop));
+    if (!p || p.x < -6 || p.x > W + 6 || p.y < -6 || p.y > H + 6) continue;
+    const s = p.s, bw = Math.max(1, 0.46 * s), bh = Math.max(1.2, (stand ? 0.75 : 0.5) * s), hr = Math.max(0.7, 0.13 * s);
+    ctx.fillStyle = c.c; ctx.fillRect(p.x - bw / 2, p.y - bh, bw, bh);
+    ctx.fillStyle = s > 6 ? '#d9a77c' : c.h; ctx.fillRect(p.x - hr, p.y - bh - hr * 2, hr * 2, hr * 2);
+    if (s > 6) { ctx.fillStyle = c.h; ctx.fillRect(p.x - hr, p.y - bh - hr * 2, hr * 2, hr * 0.8); }
+    if (excited && s > 3 && (c.j * 7 | 0) % 3 === 0) { ctx.fillStyle = c.c; ctx.fillRect(p.x - bw * 0.7, p.y - bh - hr * 2 - bh * 0.5, bw * 0.22, bh * 0.6); ctx.fillRect(p.x + bw * 0.48, p.y - bh - hr * 2 - bh * 0.5, bw * 0.22, bh * 0.6); }   // 両手を上げる
+  }
+}
+function drawStadium2(time) {
+  const excited = hrBanner && now - hrBanner.t < 5000;
+  const A0 = ST.A0, A1 = ST.A1, E = ST.eye, Bd = ST.board;
+  // 照明塔の柱（スタンドの奥）
+  for (const a of geo2.towers) {
+    const b = proj(...stP(a, ST.UD1 + 2, upY(ST.UD1))), t = proj(...stP(a, ST.UD1 + 2, upY(ST.UD1) + 20));
+    if (b && t) { ctx.strokeStyle = '#2a3247'; ctx.lineWidth = Math.max(1, b.s * 1.2); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke(); }
+  }
+  // 上段：屋根の縁 → 座席 → 列の段差 → 観客
+  for (const [p0, p1] of [[A0, -Bd], [Bd, A1]]) {
+    stBand(p0, p1, ST.UD1, upY(ST.UD1), ST.UD1, upY(ST.UD1) + 3.5, '#10172b');
+    stBand(p0, p1, ST.UD0, upY(ST.UD0), ST.UD1, upY(ST.UD1), '#1c3464');
+    for (let d = ST.UD0 + 1.8; d < ST.UD1; d += 1.8) stLine(p0, p1, d, upY(d), 'rgba(8,14,34,0.55)', 1);
+  }
+  drawCrowd2(geo2.up, time, excited);
+  // 上段の下の通路（暗がり）。上段の前面より奥なので先に描く
+  stBand(A0, A1, ST.DL, lowY(ST.DL), ST.DL, upY(ST.UD0), '#070a14');
+  // 上段の前面（張り出し）と電光のリボンボード
+  for (const [p0, p1] of [[A0, -Bd], [Bd, A1]]) {
+    stBand(p0, p1, ST.UD0, upY(ST.UD0), ST.UD0, upY(ST.UD0) - 2.6, '#0b1020');
+    const glow = excited ? `hsl(${(time / 6) % 360},90%,60%)` : '#1f6fff';
+    stBand(p0, p1, ST.UD0 - 0.05, upY(ST.UD0) - 0.6, ST.UD0 - 0.05, upY(ST.UD0) - 1.9, glow);
+  }
+  // リボンボードの文字（左右に 1 つずつ）
+  for (const sd of [-1, 1]) {
+    const a = sd * 34 * DEG, w = 16 * DEG, d = ST.UD0 - 0.1, y0 = upY(ST.UD0) - 0.6, y1 = upY(ST.UD0) - 1.9;
+    onPlane(stP(a - w / 2, d, y0), stP(a + w / 2, d, y0), stP(a - w / 2, d, y1), 200, 16, () => {
+      ctx.fillStyle = '#fff'; ctx.font = '900 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(excited ? 'HOME RUN!!' : 'TECHGYM', 100, 8.5);
+    });
+  }
+  // 下段の座席と列の段差
+  for (const [p0, p1] of [[A0, -E], [E, A1]]) {
+    stBand(p0, p1, 0, lowY(0), ST.DL, lowY(ST.DL), '#21407a');
+    for (let d = 1.8; d < ST.DL; d += 1.8) stLine(p0, p1, d, lowY(d), 'rgba(8,14,34,0.5)', 1);
+  }
+  // バックスクリーン（打者がボールを見やすいよう、観客を置かない黒っぽい壁）
+  stBand(-E, E, 0, lowY(0), ST.DL, lowY(ST.DL), '#0b2418');
+  stBand(-E, E, ST.DL, lowY(ST.DL), ST.DL, upY(ST.UD0) - 2.6, '#081a11');
+  // 大型ビジョン（センターの上段）
+  stBand(-Bd, Bd, ST.UD0 + 4, upY(ST.UD0) - 2, ST.UD0 + 4, upY(ST.UD1) + 3.5, '#0a0d16');
+  {
+    const d = ST.UD0 + 3.9, y0 = upY(ST.UD1) + 1.5, y1 = upY(ST.UD0) + 3.5, w = 7.6 * DEG;
+    const tl = stP(-w, d, y0), tr = stP(w, d, y0), bl = stP(-w, d, y1);
+    onPlane(tl, tr, bl, 320, 150, () => {
+      const g = ctx.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, '#0d1f45'); g.addColorStop(1, '#050b1c');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 320, 150);
+      ctx.strokeStyle = '#2a64ff'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 316, 146);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (excited) {
+        ctx.fillStyle = `hsl(${(time / 5) % 360},95%,62%)`; ctx.font = '900 54px sans-serif'; ctx.fillText('HOME RUN!!', 160, 62);
+        ctx.fillStyle = '#fff'; ctx.font = '900 30px sans-serif'; ctx.fillText(hrBanner.dist ? hrBanner.dist + ' m' : '', 160, 116);
+      } else {
+        ctx.fillStyle = '#9fc2ff'; ctx.font = '900 20px sans-serif'; ctx.fillText('TECHGYM STADIUM', 160, 26);
+        ctx.fillStyle = '#ffd23f'; ctx.font = '900 56px sans-serif'; ctx.fillText(pitch && pitch.kmh ? pitch.kmh + ' km/h' : 'PLAY BALL', 160, 84);
+        ctx.fillStyle = '#fff'; ctx.font = '900 20px sans-serif'; ctx.fillText('HR ' + (stats ? stats.hr : 0) + '   ' + pitchNo + ' / ' + totalPitches, 160, 128);
+      }
+    });
+  }
+  drawCrowd2(geo2.low, time, excited);
+  if (excited && Math.random() < 0.6) { // カメラのフラッシュ
+    for (let i = 0; i < 5; i++) { const c = geo2.low[(Math.random() * geo2.low.length) | 0], p = proj(...stP(c.ph, c.d, c.y + 0.6)); if (p) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, 7); ctx.fill(); } }
+  }
+  // 照明塔のランプ（光は加算で重ねる）
+  for (const a of geo2.towers) {
+    const d = ST.UD1 + 2, y = upY(ST.UD1) + 20, w = 4.5 * DEG * 100 / (fenceR(a) + d);
+    const c = proj(...stP(a, d, y)); if (!c) continue;
+    onPlane(stP(a - w, d, y + 2.5), stP(a + w, d, y + 2.5), stP(a - w, d, y - 2.5), 60, 30, () => {
+      ctx.fillStyle = '#1a2030'; ctx.fillRect(0, 0, 60, 30);
+      ctx.fillStyle = '#fffbe6';
+      for (let r = 0; r < 4; r++) for (let q = 0; q < 8; q++) ctx.fillRect(3 + q * 7.2, 3 + r * 6.6, 5, 4.6);
+    });
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const R = Math.max(18, c.s * 26), g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, R);
+    g.addColorStop(0, 'rgba(255,250,225,0.55)'); g.addColorStop(0.25, 'rgba(255,245,210,0.18)'); g.addColorStop(1, 'rgba(255,245,210,0)');
+    ctx.fillStyle = g; ctx.fillRect(c.x - R, c.y - R, R * 2, R * 2); ctx.restore();
+  }
+  // フェンス：クッションのパネルと看板
+  const N = 118;
+  for (let i = 0; i < N; i++) {
+    const p0 = lerp(A0, A1, i / N), p1 = lerp(A0, A1, (i + 1) / N);
+    poly([stP(p0, 0, 0), stP(p1, 0, 0), stP(p1, 0, FENCE_H), stP(p0, 0, FENCE_H)], i % 2 ? '#0e4d37' : '#0c4632');
+  }
+  for (const [a, txt, bg] of [[-56, 'TECHGYM', '#13234f'], [-33, 'HOMERUN', '#8a1f1f'], [33, '160km/h', '#13234f'], [56, 'TECHGYM', '#8a5a00']]) {
+    const w = 5.5 * DEG, ph = a * DEG;
+    onPlane(stP(ph - w, -0.05, FENCE_H - 0.6), stP(ph + w, -0.05, FENCE_H - 0.6), stP(ph - w, -0.05, 1.2), 120, 30, () => {
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 120, 30); ctx.fillStyle = '#fff'; ctx.font = '900 17px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 60, 16);
+    });
+  }
+  ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2; ctx.beginPath();
+  let first = true;
+  for (let i = -118; i <= 118; i += 2) { const p = proj(...stP(i * DEG, 0, FENCE_H)); if (!p) { first = true; continue; } first ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); first = false; }
+  ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const [deg, txt] of [[0, '122'], [-45, '100'], [45, '100'], [-22, '116'], [22, '116']]) {
+    const p = proj(...stP(deg * DEG, -0.2, FENCE_H * 0.55));
+    if (p && p.s > 1.5) { ctx.font = `bold ${clamp(p.s * 2, 7, 16)}px sans-serif`; ctx.fillText(txt, p.x, p.y); }
+  }
+  for (const s of [-1, 1]) {
+    const L = 100 / Math.SQRT2, a = proj(s * L, 0, L), b = proj(s * L, 30, L);
+    if (a && b) { ctx.strokeStyle = '#ffe600'; ctx.lineWidth = Math.max(1.5, a.s * 0.4); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  }
+}
+
+// ============================================================
 //  描画：ピッチャー
 // ============================================================
 const POSES = [
@@ -2350,9 +2548,8 @@ function update(dt) {
 
 function render(time) {
   ctx.clearRect(0, 0, W, H);
-  drawSky();
-  drawStadium(time);
-  drawField();
+  if (LOOK === 'b') { drawSky2(); drawStadium2(time); drawField2(); }
+  else { drawSky(); drawStadium(time); drawField(); }
   if (LOOK === 'b') drawPitcher3(); else if (LOOK) drawPitcherR(); else drawPitcher();
   if (state !== 'title') drawZone();
   if (state !== 'title') { if (LOOK === 'b') drawBatter3(); else if (LOOK) drawBatterBodyR(); else drawBatterBody(); }
