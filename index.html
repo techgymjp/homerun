@@ -1532,6 +1532,7 @@ function lerpPose(a, b, k) {
   return o;
 }
 function batterPose() {
+  if (LOOK === 'b') return batterPoseB();
   const P = BATTER_POSES;
   if (!swing) {
     const o = lerpPose(P.stance, P.stance, 0);
@@ -1625,13 +1626,308 @@ function drawBatterBody() {
   ctx.restore();
 }
 
+// ============================================================
+//  見た目の試作（?look=a：体つき・陰影の作り込み / ?look=b：それに加えて実際のフォームに近い動き）
+//  指定がなければ今までの絵のまま。タップの判定やタイミングには関わらない
+// ============================================================
+const LOOK = (() => { try { const v = (new URLSearchParams(location.search).get('look') || '').toLowerCase(); return v === 'a' || v === 'b' ? v : ''; } catch (e) { return ''; } })();
+
+// 先細りの手足（a→b、太さ wa→wb px）。光の当たる側を明るく、反対側を暗くする
+function limbSeg(a, b, wa, wb, light, dark, outline) {
+  const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L;
+  const shape = (ea, eb) => {
+    const ra = (wa + ea) / 2, rb = (wb + eb) / 2, an = Math.atan2(ny, nx);
+    ctx.beginPath();
+    ctx.moveTo(a.x + nx * ra, a.y + ny * ra); ctx.lineTo(b.x + nx * rb, b.y + ny * rb);
+    ctx.arc(b.x, b.y, rb, an, an + Math.PI, true);
+    ctx.lineTo(a.x - nx * ra, a.y - ny * ra);
+    ctx.arc(a.x, a.y, ra, an + Math.PI, an + 2 * Math.PI, true);
+    ctx.closePath();
+  };
+  if (outline) { ctx.fillStyle = outline; shape(2, 2); ctx.fill(); }
+  const w = Math.max(wa, wb) / 2;
+  // 光は画面の左上から
+  const sgn = (nx * -0.6 + ny * -0.8) > 0 ? 1 : -1;
+  const g = ctx.createLinearGradient(a.x + nx * w * sgn, a.y + ny * w * sgn, a.x - nx * w * sgn, a.y - ny * w * sgn);
+  g.addColorStop(0, light); g.addColorStop(0.5, light); g.addColorStop(1, dark);
+  ctx.fillStyle = g; shape(0, 0); ctx.fill();
+}
+// 丸みのある多角形（胴体など）。角を丸めるために同じ色で太い線を重ねる
+function softPoly(pts, round, fill) {
+  ctx.fillStyle = fill; ctx.strokeStyle = fill; ctx.lineWidth = round; ctx.lineJoin = 'round';
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+// 2 本の骨（上腕と前腕、太ももとすね）の関節位置を、長さを保って求める（2 次元）。bend で曲がる向き
+function ik2(a, t, l1, l2, bend) {
+  let dx = t[0] - a[0], dy = t[1] - a[1], d = Math.hypot(dx, dy) || 1e-4;
+  const ux = dx / d, uy = dy / d; d = clamp(d, Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  return { j: [a[0] + ux * x - uy * h * bend, a[1] + uy * x + ux * h * bend], e: [a[0] + ux * d, a[1] + uy * d] };
+}
+// 同じく 3 次元。pole の向きへ関節が出る
+function ik3(a, t, l1, l2, pole) {
+  let v = [t[0] - a[0], t[1] - a[1], t[2] - a[2]], d = Math.hypot(v[0], v[1], v[2]) || 1e-4;
+  const u = v.map(c => c / d); d = clamp(d, Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  const pd = pole[0] * u[0] + pole[1] * u[1] + pole[2] * u[2];
+  let p = [pole[0] - u[0] * pd, pole[1] - u[1] * pd, pole[2] - u[2] * pd];
+  const pl = Math.hypot(p[0], p[1], p[2]) || 1; p = p.map(c => c / pl);
+  return { j: [0, 1, 2].map(i => a[i] + u[i] * x + p[i] * h), e: [0, 1, 2].map(i => a[i] + u[i] * d) };
+}
+const lerpArr = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
+function lerpKeys(a, b, k) { const o = {}; for (const key in a) o[key] = Array.isArray(a[key]) ? lerpArr(a[key], b[key] || a[key], k) : lerp(a[key], b[key] ?? a[key], k); return o; }
+function keyAt(keys, u) {
+  u = clamp(u, keys[0].t, keys[keys.length - 1].t);
+  let i = 0;
+  while (i < keys.length - 2 && u > keys[i + 1].t) i++;
+  const a = keys[i], b = keys[i + 1];
+  return lerpKeys(a, b, smooth(clamp((u - a.t) / (b.t - a.t), 0, 1)));
+}
+
+// ---------- 投手 ----------
+// 案B の投球フォーム（投手から見て：x が + でグラブ側＝画面右、rot は体の向き 0=正面〜1=真横）
+//  セット → 足を高く上げる → 踏み出しながら腕を下から後ろへ → 着地して腕を立てる（しなり）→ リリース → フォロースルー
+const POSES_B = [
+  { t: 0.00, rk: [-0.12, 0.5], lk: [0.1, 0.5], hip: [0, 0.95], sh: [0, 1.45], rot: 0.85, rh: [0.0, 1.2], lh: [0.05, 1.2], rf: [-0.12, 0], lf: [0.1, 0], head: [0.02, 0] },
+  { t: 0.35, rk: [-0.12, 0.5], lk: [0.1, 0.5], hip: [0, 0.95], sh: [0, 1.46], rot: 0.85, rh: [0.0, 1.24], lh: [0.05, 1.24], rf: [-0.12, 0], lf: [0.1, 0], head: [0.02, 0] },
+  { t: 0.60, rk: [-0.1, 0.5], lk: [0.03, 1.0], hip: [-0.04, 0.98], sh: [-0.06, 1.47], rot: 1.0, rh: [-0.02, 1.3], lh: [0.03, 1.3], rf: [-0.1, 0], lf: [0.08, 0.58], head: [0.0, 0] },
+  { t: 0.76, rk: [-0.18, 0.46], lk: [0.28, 0.6], hip: [0.02, 0.9], sh: [-0.04, 1.42], rot: 0.95, rh: [-0.42, 1.08], lh: [0.34, 1.32], rf: [-0.16, 0], lf: [0.32, 0.2], head: [0.03, 0] },
+  { t: 0.90, rk: [-0.27, 0.43], lk: [0.34, 0.48], hip: [0.08, 0.82], sh: [0.02, 1.34], rot: 0.55, rh: [-0.42, 1.74], lh: [0.4, 1.22], rf: [-0.3, 0.02], lf: [0.4, 0], head: [0.03, 0] },
+  { t: 1.00, rk: [-0.2, 0.43], lk: [0.34, 0.46], hip: [0.1, 0.8], sh: [0.08, 1.3], rot: 0.0, rh: [-0.36, 1.62], lh: [0.24, 1.02], rf: [-0.24, 0.1], lf: [0.4, 0], head: [0.03, -0.01] },
+  { t: 1.14, rk: [0.0, 0.52], lk: [0.34, 0.46], hip: [0.14, 0.77], sh: [0.2, 1.12], rot: -0.15, rh: [0.34, 0.6], lh: [0.24, 0.98], rf: [-0.1, 0.3], lf: [0.4, 0], head: [0.04, -0.02] },
+  { t: 1.30, rk: [0.08, 0.48], lk: [0.34, 0.47], hip: [0.15, 0.8], sh: [0.2, 1.16], rot: -0.2, rh: [0.36, 0.62], lh: [0.26, 1.0], rf: [0.02, 0.12], lf: [0.4, 0], head: [0.04, -0.02] },
+];
+function pitcherPoseR(u) {
+  if (LOOK === 'b') return keyAt(POSES_B, u);
+  const p = poseAt(u);
+  return Object.assign(p, { rot: 0, head: [0, 0] });
+}
+function drawPitcherR() {
+  const base = proj(0, 0.25, MOUND_Z);
+  if (!base) return;
+  const s = base.s, ps = pitcherPoseR(pitcherU());
+  const P = q => ({ x: base.x + q[0] * s, y: base.y - q[1] * s });
+  const uni = '#f4f4f2', uniSh = '#b9bcc4', navy = '#13234f', navySh = '#0a1533', skin = '#e3b48b', skinSh = '#b98560';
+  const ol = 'rgba(20,24,40,0.55)';
+  const rot = ps.rot || 0, wf = 0.35 + 0.65 * (1 - Math.min(1, Math.abs(rot)));
+  const shW = 0.2 * wf, hipW = 0.13 * (0.5 + 0.5 * wf);
+  const rSh = [ps.sh[0] - shW, ps.sh[1] - 0.03], lSh = [ps.sh[0] + shW, ps.sh[1] - 0.03];
+  const rHip = [ps.hip[0] - hipW * 0.7, ps.hip[1]], lHip = [ps.hip[0] + hipW * 0.7, ps.hip[1]];
+  // 関節：案B は長さを保つ計算で、案A は今の位置を使う
+  let rk, lk, rE, lE, rHand = ps.rh, lHand = ps.lh, rFoot = ps.rf, lFoot = ps.lf;
+  if (LOOK === 'b') {
+    // 脚は前後（画面の奥行き）にも動くので、見かけの膝の位置は場面ごとに指定する
+    rk = ps.rk; lk = ps.lk;
+    let r = ik2(rSh, ps.rh, 0.31, 0.3, ps.rh[1] > rSh[1] ? 1 : -1); rE = r.j; rHand = r.e;
+    r = ik2(lSh, ps.lh, 0.3, 0.28, ps.lh[0] > lSh[0] + 0.1 ? 1 : -1); lE = r.j; lHand = r.e;
+  } else {
+    rk = ps.rk; lk = ps.lk;
+    const elbow = (sh, h, side) => [lerp(sh[0], h[0], 0.5) + side * 0.12, lerp(sh[1], h[1], 0.5) - 0.06];
+    rE = elbow(rSh, ps.rh, -1); lE = elbow(lSh, ps.lh, 1);
+  }
+  // 影
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(base.x + ps.hip[0] * s * 0.5, base.y, 0.55 * s, 0.1 * s, 0, 0, 7); ctx.fill();
+  const leg = (hp, kn, ft, front) => {
+    const H = P(hp), K = P(kn), F = P(ft);
+    limbSeg(H, K, 0.19 * s, 0.13 * s, front ? uni : '#e4e4e2', uniSh, ol);
+    const sock = { x: lerp(K.x, F.x, 0.35), y: lerp(K.y, F.y, 0.35) };
+    limbSeg(K, sock, 0.13 * s, 0.11 * s, front ? uni : '#e4e4e2', uniSh, ol);
+    limbSeg(sock, F, 0.105 * s, 0.075 * s, navy, navySh, ol);
+    // スパイク（つま先はやや外へ）
+    ctx.fillStyle = '#121212'; ctx.beginPath(); ctx.ellipse(F.x + (front ? 0.03 : -0.03) * s, F.y + 0.01 * s, 0.1 * s, 0.045 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(F.x - 0.05 * s, F.y - 0.02 * s, 0.1 * s, 0.012 * s);
+  };
+  const arm = (sh, el, hd, glove) => {
+    const S = P(sh), E = P(el), Hd = P(hd);
+    limbSeg(S, E, 0.13 * s, 0.1 * s, uni, uniSh, ol);                       // 半袖
+    limbSeg({ x: lerp(S.x, E.x, 0.55), y: lerp(S.y, E.y, 0.55) }, E, 0.095 * s, 0.085 * s, navy, navySh);   // アンダーシャツ
+    limbSeg(E, Hd, 0.085 * s, 0.065 * s, navy, navySh, ol);
+    if (glove) {
+      ctx.fillStyle = '#6b3d17'; ctx.beginPath(); ctx.ellipse(Hd.x, Hd.y, 0.12 * s, 0.135 * s, -0.4, 0, 7); ctx.fill();
+      ctx.fillStyle = '#8d5526'; ctx.beginPath(); ctx.ellipse(Hd.x - 0.02 * s, Hd.y - 0.02 * s, 0.08 * s, 0.09 * s, -0.4, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#3e2410'; ctx.lineWidth = 0.012 * s; ctx.beginPath(); ctx.arc(Hd.x, Hd.y, 0.1 * s, -2.2, -0.6); ctx.stroke();
+    } else {
+      ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(Hd.x, Hd.y, 0.05 * s, 0, 7); ctx.fill();
+      ctx.fillStyle = skinSh; ctx.beginPath(); ctx.arc(Hd.x + 0.015 * s, Hd.y + 0.015 * s, 0.03 * s, 0, 7); ctx.fill();
+    }
+  };
+  // 横向きのあいだは投げる腕が体の奥、正面を向いたら手前
+  const throwBehind = rot > 0.45;
+  if (throwBehind) arm(rSh, rE, rHand, false);
+  // 脚（軸足 → 踏み出す足）
+  leg(rHip, rk, rFoot, false);
+  leg(lHip, lk, lFoot, true);
+  // 胴体：肩幅があり腰に向かって細くなる。胸側は明るく、脇は陰
+  const S0 = P(ps.sh), H0 = P(ps.hip);
+  const torso = [P([lSh[0] + 0.03, lSh[1] + 0.02]), P([lHip[0] + 0.02, ps.hip[1] - 0.02]), P([rHip[0] - 0.02, ps.hip[1] - 0.02]), P([rSh[0] - 0.03, rSh[1] + 0.02])];
+  softPoly(torso.map(p => ({ x: p.x, y: p.y })), 0.1 * s + 2, ol);
+  softPoly(torso, 0.1 * s, uni);
+  const tg = ctx.createLinearGradient(P([ps.sh[0] - shW - 0.05, 0]).x, 0, P([ps.sh[0] + shW + 0.05, 0]).x, 0);
+  tg.addColorStop(0, 'rgba(255,255,255,0.0)'); tg.addColorStop(0.55, 'rgba(120,125,140,0.0)'); tg.addColorStop(1, 'rgba(90,95,115,0.45)');
+  softPoly(torso, 0.1 * s, tg);
+  // 前立てのライン・ボタン、胸のロゴ、ベルト
+  ctx.strokeStyle = navy; ctx.lineWidth = 0.02 * s * wf + 0.5;
+  const mid = t => ({ x: lerp(S0.x, H0.x, t), y: lerp(S0.y, H0.y, t) });
+  const cx0 = mid(0.05), cx1 = mid(0.98);
+  ctx.beginPath(); ctx.moveTo(cx0.x + 0.02 * s, cx0.y + 0.04 * s); ctx.lineTo(cx1.x + 0.02 * s, cx1.y); ctx.stroke();
+  if (wf > 0.55) {
+    const lg = mid(0.28);
+    ctx.fillStyle = navy; ctx.font = `900 ${Math.max(4, 0.09 * s)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save(); ctx.translate(lg.x - 0.09 * s * wf, lg.y); ctx.scale(wf, 1); ctx.fillText('T', 0, 0); ctx.restore();
+  }
+  ctx.strokeStyle = navy; ctx.lineWidth = 0.05 * s; ctx.lineCap = 'butt';
+  const bL = P([lHip[0] + 0.03, ps.hip[1] + 0.03]), bR = P([rHip[0] - 0.03, ps.hip[1] + 0.03]);
+  ctx.beginPath(); ctx.moveTo(bL.x, bL.y); ctx.lineTo(bR.x, bR.y); ctx.stroke(); ctx.lineCap = 'round';
+  // 首と頭
+  const hc = [ps.sh[0] + ps.head[0], ps.sh[1] + 0.21 + ps.head[1]], hd = P(hc);
+  limbSeg(P([ps.sh[0], ps.sh[1] - 0.02]), P([hc[0], hc[1] - 0.06]), 0.1 * s, 0.085 * s, skin, skinSh);
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(hd.x, hd.y + 0.01 * s, 0.095 * s, 0.115 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = skinSh; ctx.beginPath(); ctx.ellipse(hd.x + 0.035 * s, hd.y + 0.02 * s, 0.05 * s, 0.09 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(hd.x - 0.01 * s, hd.y + 0.015 * s, 0.07 * s, 0.1 * s, 0, 0, 7); ctx.fill();
+  // 耳
+  for (const sd of [-1, 1]) { ctx.fillStyle = sd > 0 ? skinSh : skin; ctx.beginPath(); ctx.ellipse(hd.x + sd * 0.095 * s * (0.6 + 0.4 * wf), hd.y + 0.02 * s, 0.022 * s, 0.035 * s, 0, 0, 7); ctx.fill(); }
+  // 帽子：つばの影が目元に落ちる
+  ctx.fillStyle = 'rgba(60,30,20,0.35)'; ctx.beginPath(); ctx.ellipse(hd.x, hd.y - 0.005 * s, 0.085 * s, 0.03 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = navy; ctx.beginPath(); ctx.ellipse(hd.x, hd.y - 0.045 * s, 0.105 * s, 0.085 * s, 0, Math.PI, 0); ctx.fill();
+  ctx.fillRect(hd.x - 0.105 * s, hd.y - 0.05 * s, 0.21 * s, 0.03 * s);
+  ctx.fillStyle = navySh; ctx.beginPath(); ctx.ellipse(hd.x - 0.01 * s, hd.y - 0.02 * s, 0.12 * s, 0.025 * s, 0, 0, Math.PI); ctx.fill();   // つば
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(hd.x - 0.035 * s, hd.y - 0.1 * s, 0.035 * s, 0.018 * s, -0.3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.max(3, 0.06 * s)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('T', hd.x, hd.y - 0.075 * s);
+  if (!throwBehind) arm(rSh, rE, rHand, false);
+  arm(lSh, lE, lHand, true);
+}
+
+// ---------- 打者 ----------
+// 案B の打撃フォーム（右打者。x は本塁側が +、z は投手側が +）
+//  構え → 投球に合わせて重心を後ろへ（テイクバック）、前足を軽く上げて踏み込む → 腰から回ってインパクト → 大きく振り抜く
+const BATTER_B = {
+  stance: { bf: [-0.74, 0, -0.38], ff: [-0.68, 0, 0.3], hip: [-0.72, 0.9, -0.05], shB: [-0.8, 1.4, -0.22], shF: [-0.7, 1.42, 0.15], head: [-0.72, 1.62, -0.01], hands: [-0.66, 1.4, -0.34], tip: [-0.14, 0.7, -0.22] },
+  load:   { bf: [-0.74, 0, -0.38], ff: [-0.7, 0.1, 0.26], hip: [-0.73, 0.9, -0.12], shB: [-0.81, 1.39, -0.28], shF: [-0.71, 1.41, 0.1], head: [-0.73, 1.61, -0.06], hands: [-0.68, 1.44, -0.45], tip: [-0.05, 0.62, -0.3] },
+  stride: { bf: [-0.74, 0, -0.38], ff: [-0.66, 0, 0.44], hip: [-0.72, 0.86, -0.06], shB: [-0.8, 1.36, -0.25], shF: [-0.7, 1.38, 0.13], head: [-0.72, 1.58, -0.03], hands: [-0.68, 1.42, -0.43], tip: [-0.05, 0.62, -0.3] },
+  hit:    { bf: [-0.72, 0.06, -0.36], ff: [-0.66, 0, 0.44], hip: [-0.66, 0.86, 0.0], shB: [-0.6, 1.34, -0.14], shF: [-0.78, 1.37, 0.12], head: [-0.7, 1.57, 0.04], hands: [-0.42, 1.0, -0.02], tip: [0.5, 0, 0.5] },
+  follow: { bf: [-0.66, 0.14, -0.3], ff: [-0.66, 0, 0.44], hip: [-0.63, 0.88, 0.04], shB: [-0.5, 1.4, 0.06], shF: [-0.82, 1.4, -0.06], head: [-0.68, 1.6, 0.08], hands: [-0.86, 1.56, 0.05], tip: [0.3, 0.05, -0.68] },
+};
+// 投球に合わせた準備動作の進み具合（0=構え、1=テイクバック、2=踏み込み完了）
+function batterPrep() {
+  if (state === 'windup') { const u = pitcherU(); return clamp((u - 0.7) / 0.3, 0, 1); }
+  if (state === 'pitch' && pitch) return 1 + clamp((now - pitch.t0) / Math.max(1, pitch.tArr - pitch.t0) / 0.55, 0, 1);
+  if (state === 'result' || state === 'flight') return 2;
+  return 0;
+}
+function batterPoseB() {
+  const B = BATTER_B, pr = batterPrep();
+  const base = pr <= 1 ? lerpKeys(B.stance, B.load, smooth(pr)) : lerpKeys(B.load, B.stride, smooth(pr - 1));
+  if (pr === 0) base.hands[1] += Math.sin(now / 320) * 0.015;   // 構えで小さくリズムを取る
+  if (!swing) return { pose: base, e: -1 };
+  const e = (now - swing.t) / SWING_MS;
+  const hit = lerpKeys(B.hit, B.hit, 0);
+  hit.hands[1] = clamp(plateFromScreen(swing.sx, swing.sy).y + 0.12, 0.65, 1.3);
+  const from = lerpKeys(B.load, B.stride, 1);
+  const k = clamp(e, 0, 1);
+  // スイングは少し長めに見せ、振り抜いたあとも形を保つ
+  const pose = k < 0.55 ? lerpKeys(from, hit, smooth(k / 0.55)) : lerpKeys(hit, B.follow, smooth(clamp((e - 0.55) / 0.9, 0, 1)));
+  return { pose, e };
+}
+function drawBatterHead(ps, hd) {
+  const navy = '#13234f', skin = '#d9a77c', hs = hd.s;
+  const H = ps.head, at = (dx, dy, dz) => proj(H[0] + dx, H[1] + dy, H[2] + dz);
+  ctx.fillStyle = '#1b1410'; ctx.beginPath(); ctx.arc(hd.x, hd.y + 0.02 * hs, 0.1 * hs, 0, 7); ctx.fill();
+  const cheek = at(0.06, -0.03, 0.05);
+  if (cheek) { ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(cheek.x, cheek.y, 0.04 * hs, 0.065 * hs, -0.15, 0, 7); ctx.fill(); }
+  const ear = at(0.075, -0.005, -0.01);
+  if (ear) {
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(ear.x, ear.y, 0.022 * hs, 0.034 * hs, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(120,60,30,0.45)'; ctx.beginPath(); ctx.ellipse(ear.x - 0.004 * hs, ear.y, 0.01 * hs, 0.018 * hs, 0, 0, 7); ctx.fill();
+  }
+  // ヘルメット：光沢と縁取り
+  const hg = ctx.createRadialGradient(hd.x - 0.05 * hs, hd.y - 0.07 * hs, 0.01 * hs, hd.x, hd.y, 0.14 * hs);
+  hg.addColorStop(0, '#3a5296'); hg.addColorStop(0.5, navy); hg.addColorStop(1, '#070d22');
+  ctx.fillStyle = hg;
+  ctx.beginPath(); ctx.ellipse(hd.x - 0.005 * hs, hd.y - 0.015 * hs, 0.128 * hs, 0.108 * hs, 0, Math.PI * 0.92, Math.PI * 2.08); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(hd.x - 0.045 * hs, hd.y + 0.02 * hs, 0.082 * hs, 0.062 * hs, 0, 0, 7); ctx.fill();
+  const brim = at(0.05, 0.035, 0.17), brimRoot = at(0.03, 0.04, 0.06);
+  if (brim && brimRoot) { ctx.strokeStyle = '#0a1430'; ctx.lineWidth = 0.035 * hs; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(brimRoot.x, brimRoot.y); ctx.lineTo(brim.x, brim.y); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(hd.x - 0.04 * hs, hd.y - 0.075 * hs, 0.045 * hs, 0.017 * hs, -0.35, 0, 7); ctx.fill();
+  // 後ろの T マーク
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = `900 ${Math.max(3, 0.055 * hs)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('T', hd.x - 0.055 * hs, hd.y - 0.02 * hs);
+}
+function drawBatterBodyR() {
+  const { pose: ps } = batterPose();
+  const pj = v => proj(v[0], v[1], v[2]);
+  const uni = '#d3d7df', uniSh = '#8e95a3', uniFar = '#b3b9c5', navy = '#13234f', navySh = '#0a1533', skin = '#d9a77c';
+  const ol = 'rgba(30,36,52,0.7)';
+  // 腰の左右：肩の向きに合わせて少し遅れて回る
+  const sc = [(ps.shB[0] + ps.shF[0]) / 2, (ps.shB[1] + ps.shF[1]) / 2, (ps.shB[2] + ps.shF[2]) / 2];
+  const ax = [ps.shF[0] - ps.shB[0], 0, ps.shF[2] - ps.shB[2]], al = Math.hypot(ax[0], ax[2]) || 1;
+  const hx = [ax[0] / al * 0.12, 0, ax[2] / al * 0.12];
+  const hipB = [ps.hip[0] - hx[0], ps.hip[1], ps.hip[2] - hx[2]], hipF = [ps.hip[0] + hx[0], ps.hip[1], ps.hip[2] + hx[2]];
+  // 膝・肘
+  let bk, fk, bf = ps.bf, ff = ps.ff, eB, eF, hB = ps.hands, hF = ps.hands;
+  if (LOOK === 'b') {
+    let r = ik3(hipB, ps.bf, 0.47, 0.46, [0.8, 0.2, 0.2]); bk = r.j;
+    r = ik3(hipF, ps.ff, 0.47, 0.46, [0.8, 0.2, 0.3]); fk = r.j;
+    r = ik3(ps.shB, ps.hands, 0.3, 0.29, [-0.2, -1, -0.6]); eB = r.j; hB = r.e;
+    r = ik3(ps.shF, ps.hands, 0.3, 0.29, [0.5, -1, 0.2]); eF = r.j; hF = r.e;
+  } else {
+    bk = ps.bk; fk = ps.fk;
+    const elbow = (sh, side) => { const h = ps.hands; return [lerp(sh[0], h[0], 0.5) - 0.08, lerp(sh[1], h[1], 0.5) - 0.1, lerp(sh[2], h[2], 0.5) + side * 0.05]; };
+    eB = elbow(ps.shB, -1); eF = elbow(ps.shF, 1);
+  }
+  const Q = {};
+  const pts = { hipB, hipF, bk, fk, bf, ff, shB: ps.shB, shF: ps.shF, sc, eB, eF, hB, hF, hip: ps.hip, head: ps.head };
+  for (const k in pts) { Q[k] = pj(pts[k]); if (!Q[k]) return; }
+  const s = Q.hip.s;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath(); ctx.ellipse((Q.bf.x + Q.ff.x) / 2, (Q.bf.y + Q.ff.y) / 2, 0.5 * s, 0.09 * s, 0, 0, 7); ctx.fill();
+  const leg = (hp, kn, ft, light, far) => {
+    const sk = { x: lerp(kn.x, ft.x, 0.3), y: lerp(kn.y, ft.y, 0.3) };
+    limbSeg(hp, kn, 0.2 * hp.s, 0.14 * kn.s, light, uniSh, ol);
+    limbSeg(kn, sk, 0.14 * kn.s, 0.12 * kn.s, light, uniSh, ol);
+    limbSeg(sk, ft, 0.11 * kn.s, 0.08 * ft.s, far ? navySh : navy, navySh, ol);
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(ft.x + 0.03 * ft.s, ft.y + 0.005 * ft.s, 0.11 * ft.s, 0.045 * ft.s, 0, 0, 7); ctx.fill();
+  };
+  const arm = (sh, el, hd, light, outline) => {
+    limbSeg(sh, el, 0.12 * sh.s, 0.095 * el.s, light, uniSh, outline);
+    limbSeg(el, hd, 0.09 * el.s, 0.07 * hd.s, navy, navySh, outline);
+  };
+  // 奥側（投手寄り）の脚と腕
+  leg(Q.hipF, Q.fk, Q.ff, uniFar, true);
+  arm(Q.shF, Q.eF, Q.hF, uniFar, ol);
+  // 手前の脚
+  leg(Q.hipB, Q.bk, Q.bf, uni, false);
+  // 胴体：背中側が見える。肩から腰へ細くなる
+  const torso = [Q.shF, Q.hipF, Q.hipB, Q.shB];
+  softPoly(torso, 0.16 * s + 2, ol);
+  softPoly(torso, 0.16 * s, uni);
+  const tg = ctx.createLinearGradient(Q.shB.x, Q.shB.y, Q.hipF.x, Q.hipF.y);
+  tg.addColorStop(0, 'rgba(255,255,255,0.18)'); tg.addColorStop(0.6, 'rgba(0,0,0,0)'); tg.addColorStop(1, 'rgba(40,46,70,0.35)');
+  softPoly(torso, 0.16 * s, tg);
+  // 背番号
+  const num = { x: lerp(Q.sc.x, Q.hip.x, 0.38), y: lerp(Q.sc.y, Q.hip.y, 0.38) };
+  ctx.fillStyle = navy; ctx.font = `900 ${Math.max(5, 0.15 * s)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const wfac = clamp(Math.abs(Q.shB.x - Q.shF.x) / (0.3 * s), 0.35, 1);
+  ctx.save(); ctx.translate(num.x, num.y); ctx.scale(wfac, 1); ctx.fillText('16', 0, 0); ctx.restore();
+  // ベルト
+  ctx.strokeStyle = navy; ctx.lineWidth = 0.045 * s; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(Q.hipB.x, Q.hipB.y - 0.02 * s); ctx.lineTo(Q.hipF.x, Q.hipF.y - 0.02 * s); ctx.stroke(); ctx.lineCap = 'round';
+  // 首と頭
+  const neckTop = pj([ps.head[0], ps.head[1] - 0.06, ps.head[2] - 0.02]);
+  if (neckTop) limbSeg(Q.sc, neckTop, 0.11 * s, 0.09 * s, skin, '#a97a55');
+  drawBatterHead(ps, Q.head);
+  // 手前の腕（後ろの腕）
+  arm(Q.shB, Q.eB, Q.hB, '#c3c8d2', ol);
+  ctx.restore();
+}
+
 // バット（ボールより後に描く）。スイング中は手元からタップ位置へ振り抜く
 function drawBat() {
   const { pose: ps, e } = batterPose();
   const hands = proj(ps.hands[0], ps.hands[1], ps.hands[2]);
   if (!hands) return;
   if (e < 0 || e > 1) {
-    drawWorldBat(ps.hands, e < 0 ? STANCE_TIP : FOLLOW_TIP);
+    drawWorldBat(ps.hands, ps.tip && e < 0 ? ps.tip : e < 0 ? STANCE_TIP : FOLLOW_TIP);
   } else {
     const k = clamp(e, 0, 1);
     const len = Math.max(F0 * 0.25, Math.hypot(swing.sx - hands.x, swing.sy - hands.y) * 1.15);
@@ -1791,9 +2087,9 @@ function render(time) {
   drawSky();
   drawStadium(time);
   drawField();
-  drawPitcher();
+  if (LOOK) drawPitcherR(); else drawPitcher();
   if (state !== 'title') drawZone();
-  if (state !== 'title') drawBatterBody();
+  if (state !== 'title') { if (LOOK) drawBatterBodyR(); else drawBatterBody(); }
 
   // 投球中のボール
   if (pitch && (state === 'pitch' || state === 'result') && !(batted)) {
