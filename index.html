@@ -1955,80 +1955,160 @@ function batter3Pose() {
   return { p, e, up, fP, lP, fS, lS, neck, shL, shR, hipL, hipR, head, d, lh, rh, elL: armL.j, handL: armL.e, elR: armR.j, handR: armR.e,
            knL: legL.j, anL: legL.e, knR: legR.j, anR: legR.e, pose: { hands: armL.e, head } };
 }
-function drawBatter3() {
-  const S = batter3Pose(), p = S.p;
-  const uni = '#d6dae2', uniSh = '#7f8797', navy = '#15275a', navySh = '#0a1533', skin = '#d9a77c', skinSh = '#a87650', ol = 'rgba(25,30,45,0.75)';
+// 立体の人形を描く（打者・投手で共通）。F は骨格の各点、o は色や描き方
+//  F: pel, neck, head, shL, shR, hipL, hipR, elL, handL, elR, handR, knL, anL, knR, anR, fP, lP（腰の前・左）, fS, lS（肩の前・左）, fyL, fyR（つま先の向き）
+function drawFigure(F, o) {
   const depth = v => camSpace(v[0], v[1], v[2])[2];
-  const groups = [];
-  // 部品：a→b の円柱（半径 ra→rb）
-  const part = (list, a, b, ra, rb, light, dark) => list.push({ a, b, ra, rb, light, dark });
-  const addGroup = (parts, z, extra) => groups.push({ parts, z, extra });
+  const groups = [], part = (list, a, b, ra, rb, light, dark) => list.push({ a, b, ra, rb, light, dark });
+  const far = side => o.farSide === side ? 0.88 : 1;
   // 脚（太もも・ひざ下のズボン・ソックス・スパイク）
-  const leg = (hip, kn, an, footYaw, far) => {
+  const leg = (hip, kn, an, footYaw, side) => {
     const L = [], f = [Math.cos(footYaw), 0, Math.sin(footYaw)], toe = v3.add(an, v3.add(v3.mul(f, 0.2), [0, -0.05, 0])), heel = v3.add(an, v3.add(v3.mul(f, -0.04), [0, -0.055, 0]));
-    const c = far ? 0.88 : 1;
-    const sock = v3.add(kn, v3.mul(v3.sub(an, kn), 0.3));
-    part(L, hip, kn, 0.1, 0.066, shade(uni, c), uniSh);
-    part(L, kn, sock, 0.066, 0.058, shade(uni, c), uniSh);
-    part(L, sock, an, 0.054, 0.04, shade(navy, c), navySh);
+    const c = far(side), sock = v3.add(kn, v3.mul(v3.sub(an, kn), 0.3));
+    part(L, hip, kn, 0.1, 0.066, shade(o.uni, c), o.uniSh);
+    part(L, kn, sock, 0.066, 0.058, shade(o.uni, c), o.uniSh);
+    part(L, sock, an, 0.054, 0.04, shade(o.navy, c), o.navySh);
     part(L, heel, toe, 0.045, 0.04, '#1a1a1a', '#000');
-    addGroup(L, Math.max((depth(hip) + depth(kn) + depth(an)) / 3, depth(p.pel) + 0.5));   // 脚の付け根は腰に隠れるよう、胴より先に描く
+    let z = (depth(hip) + depth(kn) + depth(an)) / 3;
+    if (o.legsBehind) z = Math.max(z, depth(F.pel) + 0.5);   // 横から見る打者は、脚の付け根が腰に隠れるよう胴より先に描く
+    else z = Math.max(z, depth(F.pel) + 0.001 + Math.max(0, depth(kn) - depth(F.pel)) );
+    groups.push({ parts: L, z });
   };
-  leg(S.hipL, S.knL, S.anL, p.ffy, true);
-  leg(S.hipR, S.knR, S.anR, p.bfy, false);
-  // 胴体：腰・腹・胸・肩をひとかたまりとして描く
-  const T = [], mid = v3.add(p.pel, v3.mul(v3.sub(S.neck, p.pel), 0.55)), chest = v3.add(S.neck, [0, -0.1, 0]);
-  // 胴の部品は同じ陰にして、つなぎ目が輪のように見えないようにする（陰は最後にまとめて付ける）
-  const tU = '#cfd3dc';
-  part(T, S.hipL, S.hipR, 0.115, 0.115, tU, tU);
-  part(T, v3.add(p.pel, [0, 0.05, 0]), mid, 0.135, 0.145, tU, tU);
+  leg(F.hipL, F.knL, F.anL, F.fyL, 'L');
+  leg(F.hipR, F.knR, F.anR, F.fyR, 'R');
+  // 胴体：腰・腹・胸・肩をひとかたまりとして描き、陰は最後にまとめて付ける（つなぎ目が輪のように見えないように）
+  const T = [], mid = v3.add(F.pel, v3.mul(v3.sub(F.neck, F.pel), 0.55)), chest = v3.add(F.neck, v3.mul(v3.sub(F.pel, F.neck), 0.19)), tU = o.tU;
+  part(T, F.hipL, F.hipR, 0.115, 0.115, tU, tU);
+  part(T, v3.add(F.pel, v3.mul(v3.sub(F.neck, F.pel), 0.1)), mid, 0.135, 0.145, tU, tU);
   part(T, mid, chest, 0.15, 0.135, tU, tU);
-  part(T, v3.add(chest, v3.mul(S.lS, 0.07)), v3.add(chest, v3.mul(S.lS, -0.07)), 0.12, 0.12, tU, tU);
-  part(T, S.shL, S.shR, 0.065, 0.065, tU, tU);
-  addGroup(T, depth(mid), () => {
-    // 胴の陰：左上から光が当たるように、胴全体へ一枚のグラデーションを重ねる
-    const tp = T.map(q => ({ q, A: proj(...q.a), B: proj(...q.b) })).filter(o => o.A && o.B);
-    const xs = tp.flatMap(o => [o.A.x - o.q.ra * o.A.s, o.B.x + o.q.rb * o.B.s, o.A.x + o.q.ra * o.A.s, o.B.x - o.q.rb * o.B.s]);
-    const ys = tp.flatMap(o => [o.A.y, o.B.y]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,48,70,0.42)');
-    // 部品の形をひとつの図形にまとめて一度に塗る（重なりで陰が濃くならないように）
-    ctx.beginPath();
-    for (const o of tp) capsulePath(o.A, o.B, o.q.ra * o.A.s, o.q.rb * o.B.s);
-    ctx.fillStyle = g; ctx.fill('nonzero');
-    // ベルト
-    const b1 = proj(...v3.add(v3.add(p.pel, [0, 0.1, 0]), v3.mul(S.lP, 0.15))), b2 = proj(...v3.add(v3.add(p.pel, [0, 0.1, 0]), v3.mul(S.lP, -0.15)));
-    const bc = proj(...v3.add(v3.add(p.pel, [0, 0.1, 0]), v3.mul(S.fP, -0.14)));
-    if (b1 && b2 && bc) { ctx.strokeStyle = navy; ctx.lineWidth = 0.045 * bc.s; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.quadraticCurveTo(bc.x * 2 - (b1.x + b2.x) / 2, bc.y * 2 - (b1.y + b2.y) / 2, b2.x, b2.y); ctx.stroke(); }
-    // 首と頭
-    const nk = proj(...S.neck), hd = proj(...S.head);
-    if (nk && hd) { const top = proj(...v3.add(S.head, [0, -0.07, -0.01])); if (top) limbSeg(nk, top, 0.11 * nk.s, 0.09 * top.s, skin, skinSh); drawBatterHead({ head: S.head }, hd); }
-  });
-  // 腕（半袖＋紺のアンダーシャツ、白い手袋）
-  const arm = (sh, el, hd, far) => {
-    const A = [], c = far ? 0.88 : 1, sl = v3.add(sh, v3.mul(v3.sub(el, sh), 0.5));
-    part(A, sh, sl, 0.075, 0.066, shade(uni, c), uniSh);
-    part(A, sl, el, 0.056, 0.05, shade(navy, c), navySh);
-    part(A, el, hd, 0.05, 0.038, shade(navy, c), navySh);
-    addGroup(A, (depth(sh) + depth(el) + depth(hd)) / 3);
+  part(T, v3.add(chest, v3.mul(F.lS, 0.07)), v3.add(chest, v3.mul(F.lS, -0.07)), 0.12, 0.12, tU, tU);
+  part(T, F.shL, F.shR, 0.065, 0.065, tU, tU);
+  const cam3 = [cam.x, cam.y, cam.z];
+  // 腰回り・胸回りの、カメラから見える側の点列（ベルトや前立てに使う）
+  const ring = (c, f, l, r) => {
+    const pts = [];
+    for (let k = 0; k < 24; k++) { const ph = k / 24 * Math.PI * 2, n = v3.add(v3.mul(f, Math.cos(ph)), v3.mul(l, Math.sin(ph))), pt = v3.add(c, v3.mul(n, r)), tc = v3.sub(cam3, pt); pts.push(n[0] * tc[0] + n[2] * tc[2] > 0 ? proj(...pt) : null); }
+    const st = Math.max(0, pts.findIndex(q => !q)), run = [];
+    for (let k = 1; k <= 24; k++) { const q = pts[(st + k) % 24]; if (q) run.push(q); else if (run.length) break; }
+    return run;
   };
-  arm(S.shL, S.elL, S.handL, true);
-  arm(S.shR, S.elR, S.handR, false);
+  groups.push({ parts: T, z: depth(mid), extra: () => {
+    const tp = T.map(q => ({ q, A: proj(...q.a), B: proj(...q.b) })).filter(v => v.A && v.B);
+    const xs = tp.flatMap(v => [v.A.x - v.q.ra * v.A.s, v.B.x + v.q.rb * v.B.s, v.A.x + v.q.ra * v.A.s, v.B.x - v.q.rb * v.B.s]);
+    const ys = tp.flatMap(v => [v.A.y, v.B.y]);
+    const g = ctx.createLinearGradient(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+    g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,48,70,0.42)');
+    ctx.beginPath(); for (const v of tp) capsulePath(v.A, v.B, v.q.ra * v.A.s, v.q.rb * v.B.s); ctx.fillStyle = g; ctx.fill('nonzero');
+    // ベルト
+    const up3 = v3.mul(v3.sub(F.neck, F.pel), 1 / BODY.spine);
+    const run = ring(v3.add(F.pel, v3.mul(up3, 0.1)), F.fP, F.lP, 0.125);
+    if (run.length > 1) { ctx.strokeStyle = o.navy; ctx.lineWidth = 0.045 * run[0].s; ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.beginPath(); run.forEach((q, k) => k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke(); ctx.lineCap = 'round'; }
+    if (o.torsoExtra) o.torsoExtra(F, up3);
+    // 首と頭
+    const nk = proj(...F.neck), hd = proj(...F.head);
+    if (nk && hd) { const top = proj(...v3.add(F.head, [0, -0.07, 0])); if (top) limbSeg(nk, top, 0.11 * nk.s, 0.09 * top.s, o.skin, o.skinSh); o.drawHead(hd, F); }
+  } });
+  // 腕（半袖＋紺のアンダーシャツ）。手の先（グラブ・手袋・ボール）は o.hand で描く
+  const arm = (sh, el, hd, side) => {
+    const A = [], c = far(side), sl = v3.add(sh, v3.mul(v3.sub(el, sh), 0.5));
+    part(A, sh, sl, 0.075, 0.066, shade(o.uni, c), o.uniSh);
+    part(A, sl, el, 0.056, 0.05, shade(o.navy, c), o.navySh);
+    part(A, el, hd, 0.05, 0.038, shade(o.navy, c), o.navySh);
+    groups.push({ parts: A, z: (depth(sh) + depth(el) + depth(hd)) / 3, extra: o.hand ? () => { const q = proj(...hd); if (q) o.hand(side, q, hd); } : null });
+  };
+  arm(F.shL, F.elL, F.handL, 'L');
+  arm(F.shR, F.elR, F.handR, 'R');
   // 遠い順に描く。各かたまりは、輪郭 → 中身の順（同じかたまりの中に線が出ないように）
   groups.sort((a, b) => b.z - a.z);
-  const sh0 = proj(...p.pel); if (!sh0) return;
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  const f1 = proj(...p.bf), f2 = proj(...p.ff);
-  if (f1 && f2) { ctx.beginPath(); ctx.ellipse((f1.x + f2.x) / 2, (f1.y + f2.y) / 2, 0.5 * sh0.s, 0.09 * sh0.s, 0, 0, 7); ctx.fill(); }
-  for (const g of groups) {
-    const P = g.parts.map(q => ({ q, A: proj(...q.a), B: proj(...q.b) })).filter(o => o.A && o.B);
-    for (const o of P) limbSeg(o.A, o.B, o.q.ra * 2 * o.A.s + 2.5, o.q.rb * 2 * o.B.s + 2.5, ol, ol);
-    for (const o of P) limbSeg(o.A, o.B, o.q.ra * 2 * o.A.s, o.q.rb * 2 * o.B.s, o.q.light, o.q.dark);
-    if (g.extra) g.extra();
+  if (o.shadow) o.shadow();
+  const olw = o.olw ?? 2.5;
+  for (const gr of groups) {
+    const P = gr.parts.map(q => ({ q, A: proj(...q.a), B: proj(...q.b) })).filter(v => v.A && v.B);
+    for (const v of P) limbSeg(v.A, v.B, v.q.ra * 2 * v.A.s + olw, v.q.rb * 2 * v.B.s + olw, o.ol, o.ol);
+    for (const v of P) limbSeg(v.A, v.B, v.q.ra * 2 * v.A.s, v.q.rb * 2 * v.B.s, v.q.light, v.q.dark);
+    if (gr.extra) gr.extra();
   }
   ctx.restore();
+}
+function drawBatter3() {
+  const S = batter3Pose(), p = S.p;
+  const pel = proj(...p.pel); if (!pel) return;
+  drawFigure({ pel: p.pel, neck: S.neck, head: S.head, shL: S.shL, shR: S.shR, hipL: S.hipL, hipR: S.hipR, elL: S.elL, handL: S.handL, elR: S.elR, handR: S.handR,
+               knL: S.knL, anL: S.anL, knR: S.knR, anR: S.anR, fP: S.fP, lP: S.lP, fS: S.fS, lS: S.lS, fyL: p.ffy, fyR: p.bfy }, {
+    uni: '#d6dae2', uniSh: '#7f8797', tU: '#cfd3dc', navy: '#15275a', navySh: '#0a1533', skin: '#d9a77c', skinSh: '#a87650', ol: 'rgba(25,30,45,0.75)',
+    legsBehind: true, farSide: 'L', drawHead: hd => drawBatterHead({ head: S.head }, hd),
+    shadow: () => { const f1 = proj(...p.bf), f2 = proj(...p.ff); if (f1 && f2) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse((f1.x + f2.x) / 2, (f1.y + f2.y) / 2, 0.5 * pel.s, 0.09 * pel.s, 0, 0, 7); ctx.fill(); } },
+  });
+}
+
+// ---------- 投手（本番の絵）：打者と同じ立体の人形 ----------
+// 右投げ。座標はプレート（投手板）の中心が原点で、x は一塁側が +、z は本塁側が −。向き 0 で一塁側、π で三塁側、3π/2 で本塁を向く
+// セット（三塁側を向いて左肩を本塁へ）→ 左足を高く上げて体をひねる → 踏み出しながら両手を割る（投げる手は下から後ろへ）
+// → 着地して肘を肩の高さに上げ、腕を後ろにしならせる → 腰が先に、肩があとから回ってリリース → 腕が体の前を通って振り抜き、右足が前へ
+const PITCH3 = [
+  { t: 0.00, pel: [0, 0.94, -0.12], ap: 3.14, as: 3.14, bend: 0.05, side: 0.0, rh: [-0.2, 1.18, -0.16], lh: [-0.2, 1.18, -0.1], rf: [0.0, 0, 0.02], lf: [0.0, 0, -0.34], pr: [0, -1, 0.5], pl: [0, -1, -0.5], kr: [-1, 0, 0], kl: [-1, 0, 0], fyR: 3.14, fyL: 4.2 },
+  { t: 0.35, pel: [0, 0.95, -0.1], ap: 3.14, as: 3.14, bend: 0.05, side: 0.0, rh: [-0.2, 1.26, -0.14], lh: [-0.2, 1.26, -0.08], rf: [0.0, 0, 0.02], lf: [0.0, 0, -0.32], pr: [0, -1, 0.5], pl: [0, -1, -0.5], kr: [-1, 0, 0], kl: [-1, 0, 0], fyR: 3.14, fyL: 4.2 },
+  { t: 0.60, pel: [0.02, 0.98, -0.04], ap: 2.85, as: 2.9, bend: 0.0, side: -0.05, rh: [-0.2, 1.32, -0.08], lh: [-0.2, 1.32, -0.02], rf: [0.0, 0, 0.02], lf: [-0.12, 0.55, -0.1], pr: [0, -1, 0.5], pl: [0, -1, -0.5], kr: [-1, 0, 0], kl: [-1, 0.8, -0.3], fyR: 3.14, fyL: 3.6 },
+  { t: 0.76, pel: [0.0, 0.84, -0.45], ap: 3.0, as: 3.0, bend: 0.05, side: -0.08, rh: [-0.48, 1.02, 0.1], lh: [0.3, 1.36, -0.85], rf: [0.0, 0, 0.02], lf: [-0.08, 0.18, -1.05], pr: [0.3, -1, 0.5], pl: [0.2, 0.2, -1], kr: [-1, 0, -0.3], kl: [0, 0.3, -1], fyR: 3.14, fyL: 4.4 },
+  { t: 0.90, pel: [0.0, 0.79, -0.82], ap: 3.9, as: 3.45, bend: 0.12, side: -0.12, rh: [-0.22, 1.72, -0.35], lh: [0.2, 1.3, -1.25], rf: [-0.02, 0.02, -0.02], lf: [0.05, -0.08, -1.45], pr: [-1, -0.6, 0.4], pl: [0.6, -0.3, -0.6], kr: [-0.6, 0, -1], kl: [0, 0.2, -1], fyR: 3.6, fyL: 4.5 },
+  { t: 1.00, pel: [0.02, 0.78, -0.95], ap: 4.55, as: 4.65, bend: 0.5, side: 0.32, rh: [-0.38, 1.6, -1.44], lh: [0.24, 1.05, -1.05], rf: [-0.05, 0.12, -0.12], lf: [0.05, -0.08, -1.45], pr: [-0.6, -0.5, 0.6], pl: [1, -0.6, 0.2], kr: [0, 0, -1], kl: [0, 0.2, -1], fyR: 4.2, fyL: 4.6 },
+  { t: 1.14, pel: [0.05, 0.74, -1.1], ap: 4.95, as: 5.25, bend: 0.75, side: 0.2, rh: [0.3, 0.58, -1.35], lh: [0.24, 1.0, -1.0], rf: [0.0, 0.42, -0.45], lf: [0.05, -0.08, -1.45], pr: [0, -1, 0.6], pl: [1, -1, 0], kr: [0, 0, -1], kl: [0, 0.2, -1], fyR: 4.5, fyL: 4.6 },
+  { t: 1.30, pel: [0.12, 0.78, -1.2], ap: 4.9, as: 5.0, bend: 0.45, side: 0.05, rh: [0.28, 0.75, -1.45], lh: [0.24, 1.02, -1.2], rf: [0.35, -0.08, -1.3], lf: [0.05, -0.08, -1.45], pr: [0, -1, 0.3], pl: [1, -1, 0], kr: [0, 0, -1], kl: [0, 0.2, -1], fyR: 4.7, fyL: 4.6 },
+];
+function pitcher3() {
+  const p = keyAt(PITCH3, pitcherU());
+  const O = [0, 0.25, MOUND_Z], W3 = v => [O[0] + v[0], O[1] + v[1], O[2] + v[2]];
+  const fwd = a => [Math.cos(a), 0, Math.sin(a)], left = a => [-Math.sin(a), 0, Math.cos(a)];
+  const fP = fwd(p.ap), lP = left(p.ap), fS = fwd(p.as), lS = left(p.as), up = [0, 1, 0];
+  const pel = W3(p.pel);
+  const neck = v3.add(pel, v3.add(v3.mul(up, BODY.spine * Math.cos(p.bend)), v3.add(v3.mul(fS, BODY.spine * Math.sin(p.bend)), v3.mul(lS, -BODY.spine * Math.sin(p.side)))));
+  const shL = v3.add(neck, v3.add(v3.mul(lS, BODY.shW), [0, -0.04 - p.side * 0.1, 0])), shR = v3.add(neck, v3.add(v3.mul(lS, -BODY.shW), [0, -0.04 + p.side * 0.1, 0]));
+  const hipL = v3.add(pel, v3.mul(lP, BODY.hipW)), hipR = v3.add(pel, v3.mul(lP, -BODY.hipW));
+  const aR = ik3(shR, W3(p.rh), BODY.upper, BODY.fore, p.pr), aL = ik3(shL, W3(p.lh), BODY.upper, BODY.fore, p.pl);
+  const lR = ik3(hipR, v3.add(W3(p.rf), [0, 0.07, 0]), BODY.thigh, BODY.shin, p.kr), lL = ik3(hipL, v3.add(W3(p.lf), [0, 0.07, 0]), BODY.thigh, BODY.shin, p.kl);
+  // 顔は本塁（カメラ）に向ける
+  const head = v3.add(neck, [0, 0.17, -0.03]);
+  return { p, O, pel, neck, head, shL, shR, hipL, hipR, elL: aL.j, handL: aL.e, elR: aR.j, handR: aR.e, knL: lL.j, anL: lL.e, knR: lR.j, anR: lR.e, fP, lP, fS, lS, fyL: p.fyL, fyR: p.fyR };
+}
+function drawPitcher3() {
+  const F = pitcher3(), base = proj(...F.O); if (!base) return;
+  const navy = '#13234f', navySh = '#0a1533', skin = '#e3b48b', skinSh = '#b98560', u = pitcherU();
+  drawFigure(F, {
+    uni: '#f4f4f2', uniSh: '#a9adb8', tU: '#eeeeec', navy, navySh, skin, skinSh, ol: 'rgba(20,24,40,0.6)', olw: 1.2,
+    shadow: () => { ctx.fillStyle = 'rgba(0,0,0,0.3)'; const c = proj(F.pel[0], F.O[1], F.pel[2] + 0.1); if (c) { ctx.beginPath(); ctx.ellipse(c.x, c.y, 0.6 * c.s, 0.1 * c.s, 0, 0, 7); ctx.fill(); } },
+    // 胸の前立てのラインとロゴ（胸がカメラ側を向いているときだけ）
+    torsoExtra: (F, up3) => {
+      const toCam = v3.sub([cam.x, cam.y, cam.z], F.neck), facing = F.fS[0] * toCam[0] + F.fS[2] * toCam[2];
+      if (facing <= 0) return;
+      const a = proj(...v3.add(v3.add(F.neck, v3.mul(up3, -0.08)), v3.mul(F.fS, 0.14))), b = proj(...v3.add(v3.add(F.pel, v3.mul(up3, 0.1)), v3.mul(F.fP, 0.13)));
+      if (a && b) { ctx.strokeStyle = navy; ctx.lineWidth = Math.max(0.6, 0.018 * a.s); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      const lg = proj(...v3.add(v3.add(F.neck, v3.mul(up3, -0.17)), v3.add(v3.mul(F.fS, 0.15), v3.mul(F.lS, 0.08))));
+      if (lg) { ctx.fillStyle = navy; ctx.font = `900 ${Math.max(3, 0.09 * lg.s)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('T', lg.x, lg.y); }
+    },
+    drawHead: hd => {
+      const s = hd.s;
+      ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(hd.x, hd.y + 0.01 * s, 0.095 * s, 0.115 * s, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = skinSh; ctx.beginPath(); ctx.ellipse(hd.x + 0.035 * s, hd.y + 0.02 * s, 0.05 * s, 0.09 * s, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(hd.x - 0.01 * s, hd.y + 0.015 * s, 0.07 * s, 0.1 * s, 0, 0, 7); ctx.fill();
+      for (const sd of [-1, 1]) { ctx.fillStyle = sd > 0 ? skinSh : skin; ctx.beginPath(); ctx.ellipse(hd.x + sd * 0.095 * s, hd.y + 0.02 * s, 0.022 * s, 0.035 * s, 0, 0, 7); ctx.fill(); }
+      ctx.fillStyle = 'rgba(60,30,20,0.35)'; ctx.beginPath(); ctx.ellipse(hd.x, hd.y - 0.005 * s, 0.085 * s, 0.03 * s, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = navy; ctx.beginPath(); ctx.ellipse(hd.x, hd.y - 0.045 * s, 0.105 * s, 0.085 * s, 0, Math.PI, 0); ctx.fill();
+      ctx.fillRect(hd.x - 0.105 * s, hd.y - 0.05 * s, 0.21 * s, 0.03 * s);
+      ctx.fillStyle = navySh; ctx.beginPath(); ctx.ellipse(hd.x - 0.01 * s, hd.y - 0.02 * s, 0.12 * s, 0.025 * s, 0, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.max(3, 0.06 * s)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('T', hd.x, hd.y - 0.075 * s);
+    },
+    hand: (side, q) => {
+      const s = q.s;
+      if (side === 'L') {   // グラブ
+        ctx.fillStyle = '#5e3514'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 0.11 * s, 0.125 * s, -0.4, 0, 7); ctx.fill();
+        ctx.fillStyle = '#8d5526'; ctx.beginPath(); ctx.ellipse(q.x - 0.02 * s, q.y - 0.02 * s, 0.075 * s, 0.085 * s, -0.4, 0, 7); ctx.fill();
+      } else {
+        ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(q.x, q.y, 0.045 * s, 0, 7); ctx.fill();
+        if (u < 1) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(q.x - 0.02 * s, q.y - 0.02 * s, 0.035 * s, 0, 7); ctx.fill(); }   // 投げるまでは手にボール
+      }
+    },
+  });
 }
 function capsulePath(a, b, ra, rb) {
   const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L, an = Math.atan2(ny, nx);
@@ -2232,7 +2312,7 @@ function render(time) {
   drawSky();
   drawStadium(time);
   drawField();
-  if (LOOK) drawPitcherR(); else drawPitcher();
+  if (LOOK === 'b') drawPitcher3(); else if (LOOK) drawPitcherR(); else drawPitcher();
   if (state !== 'title') drawZone();
   if (state !== 'title') { if (LOOK === 'b') drawBatter3(); else if (LOOK) drawBatterBodyR(); else drawBatterBody(); }
 
