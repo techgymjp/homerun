@@ -2637,8 +2637,10 @@ function update(dt) {
     const hd = Math.hypot(b.cur.x - cam.x, b.cur.z - cam.z);
     const yaw = Math.atan2(b.cur.x - cam.x, b.cur.z - cam.z);
     const pit = clamp(Math.atan2(b.cur.y - cam.y, hd) * 0.85, -0.05, 0.7);
-    if (hd > 4) { cam.yaw = lerp(cam.yaw, yaw, k); cam.pitch = lerp(cam.pitch, pit, k); }
-    cam.zoom = lerp(cam.zoom, clamp(1 + hd / 60, 1, 2.6), k * 0.6);
+    // ホームランのあとは少し引いて見上げ、スタンドの上の夜空（花火が開くところ）を映す（本番の絵のみ）
+    const hrSky = LOOK === 'b' && b.hrFired;
+    if (hd > 4) { cam.yaw = lerp(cam.yaw, yaw, k); cam.pitch = lerp(cam.pitch, hrSky ? Math.max(pit, 0.38) : pit, hrSky ? k * 0.5 : k); }
+    cam.zoom = lerp(cam.zoom, hrSky ? 1.4 : clamp(1 + hd / 60, 1, 2.6), k * 0.6);
     if (b.hr && !b.hrFired && i0 >= b.hrIdx) {
       b.hrFired = true;
       stats.hr++; stats.longest = Math.max(stats.longest, b.dist);
